@@ -154,7 +154,7 @@ def test_async_typed_client_endpoint_parity():
         detail = await client.detail_common("126508")
         intro = await client.detail_intro("1", "12")
         repeat = await client.detail_info("1", "25")
-        image = await client.detail_images("1", image_yn=True, sub_image_yn=False)
+        image = await client.detail_images("1", image_yn=True)
         sync = await client.area_based_sync_list(show_flag="1", area_code="1", sigungu_code="23")
         category = await client.category_codes(content_type_id="12", cat1="A01")
         legal = await client.legal_dong_codes(list_yn=True)

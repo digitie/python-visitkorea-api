@@ -31,7 +31,13 @@ from .enums import MobileOS
 from .exceptions import TourApiAuthError, TourApiError, TourApiRequestError
 from .models import Page, RawRecord, RelatedTourItem
 from .operation_schema import get_api_catalog_entry
-from .services import SERVICE_BY_KEY, SERVICE_DEFINITIONS, ServiceDefinition, get_api_catalog
+from .services import (
+    SERVICE_BY_KEY,
+    SERVICE_DEFINITIONS,
+    ServiceDefinition,
+    get_api_catalog,
+    removed_request_params,
+)
 
 
 class TourApiHubClient:
@@ -446,6 +452,7 @@ class TourApiServiceClient:
             if params:
                 request_params.update(dict(params))
             request_params.update(_pythonic_params(kwargs))
+            self._refuse_removed_params(endpoint, request_params)
             body = await self._http.get(endpoint, params=without_none(request_params))
             rows = _extract_items(body, endpoint, service_name=self.definition.service_name)
             return Page(
@@ -536,6 +543,26 @@ class TourApiServiceClient:
             )
 
         return caller
+
+    def _refuse_removed_params(self, endpoint: str, request_params: Mapping[str, Any]) -> None:
+        """Refuse params the operation's manual removed (e.g. v2 ``detailImage2`` ``subImageYN``).
+
+        The gateway would spend a call and answer ``resultCode=10``; the typed client's
+        ``detail_images()`` has no such argument, so the hub refuses it the same way up front.
+        """
+
+        removed = removed_request_params(self.definition.service_name, endpoint)
+        sent = sorted(
+            key for key in removed if key in request_params and request_params[key] is not None
+        )
+        if sent:
+            raise TourApiRequestError(
+                f"{self.definition.service_name}/{endpoint} no longer accepts {', '.join(sent)} "
+                "(removed in TourAPI 4.0 v2; the gateway rejects it with resultCode=10)",
+                endpoint=endpoint,
+                service_name=self.definition.service_name,
+                failure_kind="request",
+            )
 
     def _resolve_operation(self, operation: str) -> str:
         if operation in self.definition.operations:

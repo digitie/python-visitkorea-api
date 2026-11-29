@@ -8,7 +8,7 @@ from typing import Any, Final, Literal
 
 from .enums import AreaCode, Arrange, ContentType
 from .exceptions import TourApiRequestError
-from .services import SERVICE_BY_KEY, SERVICE_DEFINITIONS, get_api_catalog
+from .services import SERVICE_BY_KEY, SERVICE_DEFINITIONS, get_api_catalog, removed_request_params
 
 ParameterKind = Literal["text", "number", "date", "month", "enum", "boolean", "coordinate"]
 
@@ -306,8 +306,9 @@ def _operation_copy(
     if family == "image_detail":
         return (
             "Image metadata lookup.",
-            "Fetch image URLs for one content item. image_yn and sub_image_yn are exposed "
-            "as boolean form controls where supported.",
+            "Fetch image URLs for one content item. image_yn is exposed as a boolean form "
+            "control. sub_image_yn is not offered: TourAPI 4.0 v2 and the wellness manual "
+            "removed subImageYN.",
         )
     if family == "sync_list":
         return (
@@ -439,9 +440,17 @@ def _parameters_for_operation(
             _content_type_param(required=operation.lower() in {"detailintro2", "detailinfo2"}),
         )
     if family == "image_detail":
-        return (
+        image_params = (
             _text("content_id", "contentId", "Content ID", required=True),
             _bool("image_yn", "imageYN", "Include representative image", default=True),
+        )
+        # subImageYN only for operations whose manual still lists it — none in today's catalog
+        # (services.REMOVED_REQUEST_PARAMS: every detailImage2 and 웰니스 detailImage dropped it).
+        service_name = SERVICE_BY_KEY[service_id].service_name
+        if "subImageYN" in removed_request_params(service_name, operation):
+            return image_params
+        return (
+            *image_params,
             _bool("sub_image_yn", "subImageYN", "Include sub images", default=True),
         )
     if family == "sync_list":

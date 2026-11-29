@@ -288,7 +288,7 @@ async def test_hub_pythonic_enums_dates_and_bools():
             arrange=Arrange.TITLE_WITH_IMAGE,
         )
     )
-    (await hub.kor.detail_image(content_id="1", image_yn=True, sub_image_yn=False))
+    (await hub.kor.detail_image(content_id="1", image_yn=True))
 
     festival_params = session.calls[0]["params"]
     assert festival_params["eventStartDate"] == "20260501"
@@ -299,7 +299,7 @@ async def test_hub_pythonic_enums_dates_and_bools():
     image_params = session.calls[1]["params"]
     assert image_params["contentId"] == "1"
     assert image_params["imageYN"] == "Y"
-    assert image_params["subImageYN"] == "N"
+    assert "subImageYN" not in image_params
 
 
 def test_operation_schema_explains_operations_and_enum_parameters():
@@ -373,6 +373,13 @@ def test_operation_schema_covers_catalog_families_and_errors():
             assert schema.parameters[0].name == "service_specific"
         if expected_family == "pet_detail":
             assert [p.name for p in schema.parameters] == ["content_id"]
+        if expected_family == "image_detail":
+            # TourAPI 4.0 v2 removed subImageYN (gateway answers resultCode=10).
+            assert [p.name for p in schema.parameters] == ["content_id", "image_yn"]
+
+    # 웰니스 detailImage has no "2" suffix but its manual (v4.1) does not list subImageYN either.
+    wellness = get_operation_schema("wellness", "detailImage")
+    assert [p.name for p in wellness.parameters] == ["content_id", "image_yn"]
 
     with pytest.raises(TourApiRequestError, match="unknown TourAPI service"):
         get_operation_schema("missing", "areaCode2")
@@ -478,3 +485,31 @@ async def test_hub_unknown_service_and_operation_errors():
         _ = hub.missing
     with pytest.raises(AttributeError):
         _ = hub.kor.missing
+
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "params"),
+    [({"sub_image_yn": False}, None), ({}, {"subImageYN": "Y"})],
+)
+async def test_hub_refuses_removed_sub_image_flag_before_sending(kwargs, params):
+    session = FakeSession([FakeResponse(tour_payload([]))])
+    hub = TourApiHubClient("KEY", session=session)
+
+    with pytest.raises(TourApiRequestError, match="subImageYN") as exc_info:
+        await hub.kor.call("detailImage2", params, content_id="1", **kwargs)
+
+    assert exc_info.value.failure_kind == "request"
+    assert session.calls == []  # 게이트웨이에 보내지 않는다(호출 한 건을 아낀다)
+
+
+def test_removed_params_table_covers_every_image_detail_operation():
+    from visitkorea.services import REMOVED_REQUEST_PARAMS, SERVICE_DEFINITIONS
+
+    image_ops = {
+        (definition.service_name, operation)
+        for definition in SERVICE_DEFINITIONS
+        for operation in definition.operations
+        if operation.lower().startswith("detailimage")
+    }
+    assert image_ops == set(REMOVED_REQUEST_PARAMS)

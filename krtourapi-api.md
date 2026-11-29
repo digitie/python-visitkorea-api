@@ -42,7 +42,7 @@ HTTP 계층은 `httpx.AsyncClient` 기반이다. 공개 클라이언트는 비�
 | `detail_common` | `detailCommon2` | `contentId` |
 | `detail_intro` | `detailIntro2` | `contentId`, `contentTypeId` |
 | `detail_info` | `detailInfo2` | `contentId`, `contentTypeId` |
-| `detail_images` | `detailImage2` | `contentId`, `imageYN`, `subImageYN` |
+| `detail_images` | `detailImage2` | `contentId`, `imageYN` (v2에서 `subImageYN` 제거) |
 | `area_based_sync_list` | `areaBasedSyncList2` | 동기화 목록, `showFlag` 선택 |
 | `area_codes` | `areaCode2` | `areaCode` 선택 |
 | `category_codes` | `categoryCode2` | `contentTypeId`, `cat1`, `cat2`, `cat3` |

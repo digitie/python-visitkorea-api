@@ -428,16 +428,21 @@ class KrTourApiClient:
         content_id: str,
         *,
         image_yn: bool | str | None = True,
-        sub_image_yn: bool | str | None = True,
         page_no: int = 1,
         num_of_rows: int = 10,
     ) -> Page[ImageInfo]:
+        """Fetch image records (detailImage2) for a content ID.
+
+        TourAPI 4.0 v2 (``*Service2``) removed the v1 ``subImageYN`` flag. The gateway now
+        rejects it with ``resultCode=10 INVALID_REQUEST_PARAMETER_ERROR(subImageYN)``, so this
+        method only sends ``imageYN`` (``Y`` = content images, ``N`` = food-menu images).
+        """
+
         if not content_id:
             raise ValueError("content_id must not be empty")
         params = self._page_params(page_no=page_no, num_of_rows=num_of_rows) | {
             "contentId": content_id,
             "imageYN": yn(image_yn),
-            "subImageYN": yn(sub_image_yn),
         }
         return await self._get_page("detailImage2", params, _image_info)
 

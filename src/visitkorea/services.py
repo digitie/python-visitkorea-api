@@ -536,6 +536,41 @@ SERVICE_DEFINITIONS: Final[tuple[ServiceDefinition, ...]] = (
 )
 
 
+#: (service_name, operation) → request params that operation's current manual no longer lists.
+#: The gateway answers them with HTTP 200 + flat ``resultCode=10
+#: INVALID_REQUEST_PARAMETER_ERROR(<param>)`` (observed live for KorService2/detailImage2,
+#: 2026-11-29), so every path that sends them must refuse up front instead of spending a call.
+#:
+#: ``subImageYN`` is the v1 image flag. TourAPI 4.0 v2 removed it from every ``*Service2``
+#: ``detailImage2`` (국문·다국어·무장애·반려동물), and the 웰니스 manual (v4.1,
+#: ``WellnessTursmService/detailImage``) lists only ``imageYN``/``contentId``/``langDivCd`` — so
+#: although that operation has no ``2`` suffix it does not take ``subImageYN`` either.
+#: ``GoCamping/imageList`` never had the flag and is not listed.
+REMOVED_REQUEST_PARAMS: Final[dict[tuple[str, str], frozenset[str]]] = {
+    (service_name, operation): frozenset({"subImageYN"})
+    for service_name, operation in (
+        ("KorService2", "detailImage2"),
+        ("EngService2", "detailImage2"),
+        ("ChsService2", "detailImage2"),
+        ("ChtService2", "detailImage2"),
+        ("JpnService2", "detailImage2"),
+        ("GerService2", "detailImage2"),
+        ("FreService2", "detailImage2"),
+        ("SpnService2", "detailImage2"),
+        ("RusService2", "detailImage2"),
+        ("KorWithService2", "detailImage2"),
+        ("KorPetTourService2", "detailImage2"),
+        ("WellnessTursmService", "detailImage"),
+    )
+}
+
+
+def removed_request_params(service_name: str, operation: str) -> frozenset[str]:
+    """Params ``operation`` of ``service_name`` rejects (:data:`REMOVED_REQUEST_PARAMS`)."""
+
+    return REMOVED_REQUEST_PARAMS.get((service_name, operation), frozenset())
+
+
 SERVICE_BY_KEY: Final[dict[str, ServiceDefinition]] = {
     alias.lower(): service
     for service in SERVICE_DEFINITIONS

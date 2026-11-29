@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### 호환 깨짐
+
+- `KrTourApiClient.detail_images()`의 `sub_image_yn` 인자를 **제거**했다 — 넘기면 `TypeError`다. TourAPI 4.0 v2
+  `detailImage2`(국문·다국어·무장애·반려동물)와 웰니스 `detailImage`(매뉴얼 v4.1) 모두 `subImageYN`을 받지 않고
+  게이트웨이가 `resultCode=10`으로 거절하므로, 이 인자를 쓰던 호출은 원래도 매번 실패했다. 호출부에서 인자를 지우면 된다.
+- `TourApiHubClient`/서비스 client의 범용 호출도 위 오퍼레이션에 `sub_image_yn`/`subImageYN`을 넘기면 게이트웨이에
+  보내기 전에 `TourApiRequestError`(`failure_kind="request"`)로 거절한다(`services.REMOVED_REQUEST_PARAMS` 표).
+
+### 수정
+
+- `detail_images()`(`detailImage2`)가 TourAPI 4.0 v2에서 제거된 `subImageYN`을 보내 게이트웨이가
+  HTTP 200 + `{"resultCode":"10","resultMsg":"INVALID_REQUEST_PARAMETER_ERROR(subImageYN)"}`로 모든
+  호출을 거절하던 문제를 고쳤다. `sub_image_yn` 인자를 없애고 `imageYN`만 보낸다. 운영 스키마
+  (`get_operation_schema`)도 v2 `detailImage2`에서는 `sub_image_yn`을 노출하지 않는다.
+- v2 게이트웨이의 평면 오류 봉투(`response.header` 없이 최상위 `resultCode`/`resultMsg`)를
+  `TourApiParseError`("did not contain response.header")로 뭉개지 않고 결과 코드 표대로
+  `TourApiRequestError`/`TourApiAuthError`/`TourApiRateLimitError`/`TourApiServerError`로 분류한다.
+  평면 `03`은 빈 페이지, 평면 성공 코드는 여전히 파싱 오류다. data.go.kr 공통 코드 `01`·`02`·`05`도
+  (봉투·평면·XML 모두) 서버 오류로, `33`(UNSIGNED_CALL_ERROR)은 인증 오류로 분류한다. 정수로 온 결과 코드는
+  두 자리 문자열로 정규화한다(`3` → `"03"`).
+
 ### 변경
 
 - 공개 클라이언트를 비동기 전용으로 통합하고 별도 Async 접두사 클래스/aio/동기 토큰 버킷을 제거했습니다. 네트워크 메서드는 await, 반복은 async for, 종료는 async with/aclose를 사용합니다.

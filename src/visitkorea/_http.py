@@ -352,6 +352,20 @@ def _raise_for_transport_error(
     ) from None
 
 
+_SUCCESS_CODES = frozenset({"00", "0000", "0", "NORMAL_CODE", ""})
+
+
+def _result_code(value: Any) -> str:
+    """Normalize a result code: JSON gateways sometimes send integers (``3`` → ``"03"``)."""
+
+    if value is None:
+        return ""
+    text = str(value).strip()
+    if len(text) == 1 and text.isdigit():
+        return text.zfill(2)
+    return text
+
+
 def _raise_for_status(
     response: ResponseLike,
     *,
@@ -414,6 +428,13 @@ def _extract_body(
             service_key=service_key,
         )
 
+    if "response" not in payload and "resultCode" in payload:
+        if _result_code(payload.get("resultCode")) == "03":
+            return {}  # NODATA_ERROR: same empty-body meaning as the enveloped "03"
+        _raise_for_flat_error(
+            payload, endpoint=endpoint, service_name=service_name, service_key=service_key
+        )
+
     try:
         response = payload["response"]
         header = response["header"]
@@ -433,10 +454,10 @@ def _extract_body(
             failure_kind="parse",
         )
 
-    code = str(header.get("resultCode", "")).strip()
+    code = _result_code(header.get("resultCode"))
     message = str(header.get("resultMsg", "")).strip()
     body = response.get("body", {})
-    if code in {"00", "0000", "0", "NORMAL_CODE", ""}:
+    if code in _SUCCESS_CODES:
         if not isinstance(body, Mapping):
             raise TourApiParseError(
                 "TourAPI response.body was not an object",
@@ -447,6 +468,34 @@ def _extract_body(
         return body
     if code == "03":
         return body if isinstance(body, Mapping) else {}
+    _raise_for_result_code(
+        code, message, endpoint=endpoint, service_name=service_name, service_key=service_key
+    )
+    raise AssertionError("unreachable")
+
+
+def _raise_for_flat_error(
+    payload: Mapping[str, Any], *, endpoint: str, service_name: str, service_key: str
+) -> NoReturn:
+    """Classify the flat gateway error envelope used by TourAPI 4.0 v2.
+
+    For parameter/validation failures the v2 gateway answers HTTP 200 with
+    ``{"responseTime": ..., "resultCode": "10", "resultMsg":
+    "INVALID_REQUEST_PARAMETER_ERROR(subImageYN)"}`` instead of the usual
+    ``response.header`` envelope. Map it through the same result-code table so callers see a
+    request/auth/server error rather than an opaque parse error.
+    """
+
+    code = _result_code(payload.get("resultCode"))
+    message = str(payload.get("resultMsg") or "TourAPI gateway error").strip()
+    if code in _SUCCESS_CODES:
+        raise TourApiParseError(
+            f"TourAPI returned success code {code or '(empty)'} without response.header",
+            result_code=code or None,
+            endpoint=endpoint,
+            service_name=service_name,
+            failure_kind="parse",
+        )
     _raise_for_result_code(
         code, message, endpoint=endpoint, service_name=service_name, service_key=service_key
     )
@@ -474,7 +523,7 @@ def _raise_for_xml_error(
         if element.text and element.text.strip():
             values[tag] = element.text.strip()
 
-    code = values.get("returnReasonCode", "")
+    code = _result_code(values.get("returnReasonCode"))
     message = (
         values.get("returnAuthMsg")
         or values.get("errMsg")
@@ -506,7 +555,7 @@ def _raise_for_data_error(data: Any, *, endpoint: str, service_name: str, servic
             service_name=service_name,
             failure_kind="parse",
         )
-    code = str(header.get("returnReasonCode", "")).strip()
+    code = _result_code(header.get("returnReasonCode"))
     message = str(
         header.get("returnAuthMsg")
         or header.get("errMsg")
@@ -529,7 +578,10 @@ def _raise_for_result_code(
     text = f"TourAPI returned {code}: {message}" if code else message
     text = _redact_secret(text, service_key)
     upper = f"{code}: {message}".upper()
-    if code in {"20", "21", "30", "31", "32"} or "SERVICE_KEY" in upper or "AUTH" in upper:
+    # 20 SERVICE_ACCESS_DENIED, 21 temporarily disabled key, 30 SERVICE_KEY_IS_NOT_REGISTERED,
+    # 31 DEADLINE_HAS_EXPIRED, 32 UNREGISTERED_IP, 33 UNSIGNED_CALL_ERROR.
+    auth_codes = {"20", "21", "30", "31", "32", "33"}
+    if code in auth_codes or "SERVICE_KEY" in upper or "AUTH" in upper:
         raise TourApiAuthError(
             text,
             result_code=code or None,
@@ -545,7 +597,9 @@ def _raise_for_result_code(
             service_name=service_name,
             failure_kind="rate_limit",
         )
-    if code in {"04", "99"} or code.startswith("5"):
+    # data.go.kr common codes: 01 APPLICATION_ERROR, 02 DB_ERROR, 04 HTTP_ERROR,
+    # 05 SERVICETIMEOUT_ERROR, 99 UNKNOWN_ERROR are upstream/server faults.
+    if code in {"01", "02", "04", "05", "99"} or code.startswith("5"):
         raise TourApiServerError(
             text,
             result_code=code or None,
