@@ -325,7 +325,7 @@ async def test_detail_intro_info_and_images(fake_client_factory):
 
     intro_page = await client.detail_intro("1", ContentType.TOURIST_ATTRACTION)
     repeat_page = await client.detail_info("1", "25")
-    image_page = await client.detail_images("1", image_yn=True, sub_image_yn=False)
+    image_page = await client.detail_images("1", image_yn=True)
 
     assert intro_page.items[0].raw["infocenter"] == "안내"
     assert repeat_page.items[0].info_name == "코스"
@@ -334,7 +334,8 @@ async def test_detail_intro_info_and_images(fake_client_factory):
     assert repeat_page.context.endpoint == "detailInfo2"
     assert image_page.context.endpoint == "detailImage2"
     assert session.calls[2]["params"]["imageYN"] == "Y"
-    assert session.calls[2]["params"]["subImageYN"] == "N"
+    # TourAPI 4.0 v2 rejects subImageYN with resultCode=10; it must never be sent.
+    assert "subImageYN" not in session.calls[2]["params"]
 
 
 async def test_detail_pet_tour_parses_typed_fields(fake_client_factory):

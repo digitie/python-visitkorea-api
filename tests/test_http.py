@@ -295,3 +295,70 @@ async def test_detail_no_data_error_metadata(fake_client_factory):
         endpoint="detailCommon2",
         result_code="03",
     )
+
+
+# Captured shape (2026-11-29, KorService2/detailImage2 with the removed v1 subImageYN flag):
+# the v2 gateway answers HTTP 200 with a flat envelope instead of response.header.
+FLAT_PARAM_ERROR = {
+    "responseTime": "2026-11-29T15:10:29.695",
+    "resultCode": "10",
+    "resultMsg": "INVALID_REQUEST_PARAMETER_ERROR(subImageYN)",
+}
+
+
+async def test_flat_gateway_parameter_error_maps_to_request_error(fake_client_factory):
+    client, _ = fake_client_factory(FakeResponse(FLAT_PARAM_ERROR))
+
+    with pytest.raises(TourApiRequestError, match="subImageYN") as exc_info:
+        await client.detail_images("126508")
+
+    assert_error_metadata(
+        exc_info.value, failure_kind="request", endpoint="detailImage2", result_code="10"
+    )
+
+
+@pytest.mark.parametrize(
+    ("code", "message", "error_type", "failure_kind"),
+    [
+        ("30", "SERVICE_KEY_IS_NOT_REGISTERED_ERROR", TourApiAuthError, "auth"),
+        (
+            "22",
+            "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR",
+            TourApiRateLimitError,
+            "rate_limit",
+        ),
+        ("01", "APPLICATION_ERROR", TourApiServerError, "server"),
+        ("05", "SERVICETIMEOUT_ERROR", TourApiServerError, "server"),
+        ("11", "NO_MANDATORY_REQUEST_PARAMETERS_ERROR(contentId)", TourApiRequestError, "request"),
+    ],
+)
+async def test_flat_gateway_error_codes_are_classified(
+    fake_client_factory, code, message, error_type, failure_kind
+):
+    payload = {"responseTime": "2026-11-29T15:10:29.695", "resultCode": code, "resultMsg": message}
+    client, _ = fake_client_factory(FakeResponse(payload))
+
+    with pytest.raises(error_type) as exc_info:
+        await client.area_codes()
+
+    assert not isinstance(exc_info.value, TourApiParseError)
+    assert_error_metadata(exc_info.value, failure_kind=failure_kind, result_code=code)
+
+
+async def test_flat_gateway_no_data_returns_empty_page(fake_client_factory):
+    payload = {"responseTime": "x", "resultCode": "03", "resultMsg": "NODATA_ERROR"}
+    client, _ = fake_client_factory(FakeResponse(payload))
+
+    page = await client.area_codes()
+
+    assert page.items == ()
+
+
+async def test_flat_success_code_without_envelope_stays_parse_error(fake_client_factory):
+    payload = {"responseTime": "x", "resultCode": "0000", "resultMsg": "OK"}
+    client, _ = fake_client_factory(FakeResponse(payload))
+
+    with pytest.raises(TourApiParseError) as exc_info:
+        await client.area_codes()
+
+    assert_error_metadata(exc_info.value, failure_kind="parse", result_code="0000")

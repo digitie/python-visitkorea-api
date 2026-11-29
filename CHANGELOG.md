@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### 수정
+
+- `detail_images()`(`detailImage2`)가 TourAPI 4.0 v2에서 제거된 `subImageYN`을 보내 게이트웨이가
+  HTTP 200 + `{"resultCode":"10","resultMsg":"INVALID_REQUEST_PARAMETER_ERROR(subImageYN)"}`로 모든
+  호출을 거절하던 문제를 고쳤다. `sub_image_yn` 인자를 없애고 `imageYN`만 보낸다. 운영 스키마
+  (`get_operation_schema`)도 v2 `detailImage2`에서는 `sub_image_yn`을 노출하지 않는다.
+- v2 게이트웨이의 평면 오류 봉투(`response.header` 없이 최상위 `resultCode`/`resultMsg`)를
+  `TourApiParseError`("did not contain response.header")로 뭉개지 않고 결과 코드 표대로
+  `TourApiRequestError`/`TourApiAuthError`/`TourApiRateLimitError`/`TourApiServerError`로 분류한다.
+  평면 `03`은 빈 페이지, 평면 성공 코드는 여전히 파싱 오류다. data.go.kr 공통 코드 `01`·`02`·`05`도
+  서버 오류로 분류한다.
+
 ### 변경
 
 - 공개 클라이언트를 비동기 전용으로 통합하고 별도 Async 접두사 클래스/aio/동기 토큰 버킷을 제거했습니다. 네트워크 메서드는 await, 반복은 async for, 종료는 async with/aclose를 사용합니다.

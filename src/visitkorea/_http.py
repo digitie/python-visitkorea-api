@@ -352,6 +352,9 @@ def _raise_for_transport_error(
     ) from None
 
 
+_SUCCESS_CODES = frozenset({"00", "0000", "0", "NORMAL_CODE", ""})
+
+
 def _raise_for_status(
     response: ResponseLike,
     *,
@@ -414,6 +417,13 @@ def _extract_body(
             service_key=service_key,
         )
 
+    if "response" not in payload and "resultCode" in payload:
+        if str(payload.get("resultCode", "")).strip() == "03":
+            return {}  # NODATA_ERROR: same empty-body meaning as the enveloped "03"
+        _raise_for_flat_error(
+            payload, endpoint=endpoint, service_name=service_name, service_key=service_key
+        )
+
     try:
         response = payload["response"]
         header = response["header"]
@@ -436,7 +446,7 @@ def _extract_body(
     code = str(header.get("resultCode", "")).strip()
     message = str(header.get("resultMsg", "")).strip()
     body = response.get("body", {})
-    if code in {"00", "0000", "0", "NORMAL_CODE", ""}:
+    if code in _SUCCESS_CODES:
         if not isinstance(body, Mapping):
             raise TourApiParseError(
                 "TourAPI response.body was not an object",
@@ -447,6 +457,34 @@ def _extract_body(
         return body
     if code == "03":
         return body if isinstance(body, Mapping) else {}
+    _raise_for_result_code(
+        code, message, endpoint=endpoint, service_name=service_name, service_key=service_key
+    )
+    raise AssertionError("unreachable")
+
+
+def _raise_for_flat_error(
+    payload: Mapping[str, Any], *, endpoint: str, service_name: str, service_key: str
+) -> NoReturn:
+    """Classify the flat gateway error envelope used by TourAPI 4.0 v2.
+
+    For parameter/validation failures the v2 gateway answers HTTP 200 with
+    ``{"responseTime": ..., "resultCode": "10", "resultMsg":
+    "INVALID_REQUEST_PARAMETER_ERROR(subImageYN)"}`` instead of the usual
+    ``response.header`` envelope. Map it through the same result-code table so callers see a
+    request/auth/server error rather than an opaque parse error.
+    """
+
+    code = str(payload.get("resultCode", "")).strip()
+    message = str(payload.get("resultMsg") or "TourAPI gateway error").strip()
+    if code in _SUCCESS_CODES:
+        raise TourApiParseError(
+            f"TourAPI returned success code {code or '(empty)'} without response.header",
+            result_code=code or None,
+            endpoint=endpoint,
+            service_name=service_name,
+            failure_kind="parse",
+        )
     _raise_for_result_code(
         code, message, endpoint=endpoint, service_name=service_name, service_key=service_key
     )
@@ -545,7 +583,9 @@ def _raise_for_result_code(
             service_name=service_name,
             failure_kind="rate_limit",
         )
-    if code in {"04", "99"} or code.startswith("5"):
+    # data.go.kr common codes: 01 APPLICATION_ERROR, 02 DB_ERROR, 04 HTTP_ERROR,
+    # 05 SERVICETIMEOUT_ERROR, 99 UNKNOWN_ERROR are upstream/server faults.
+    if code in {"01", "02", "04", "05", "99"} or code.startswith("5"):
         raise TourApiServerError(
             text,
             result_code=code or None,

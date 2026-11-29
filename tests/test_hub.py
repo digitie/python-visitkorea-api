@@ -373,6 +373,9 @@ def test_operation_schema_covers_catalog_families_and_errors():
             assert schema.parameters[0].name == "service_specific"
         if expected_family == "pet_detail":
             assert [p.name for p in schema.parameters] == ["content_id"]
+        if expected_family == "image_detail":
+            # TourAPI 4.0 v2 removed subImageYN (gateway answers resultCode=10).
+            assert [p.name for p in schema.parameters] == ["content_id", "image_yn"]
 
     with pytest.raises(TourApiRequestError, match="unknown TourAPI service"):
         get_operation_schema("missing", "areaCode2")

@@ -306,8 +306,8 @@ def _operation_copy(
     if family == "image_detail":
         return (
             "Image metadata lookup.",
-            "Fetch image URLs for one content item. image_yn and sub_image_yn are exposed "
-            "as boolean form controls where supported.",
+            "Fetch image URLs for one content item. image_yn is exposed as a boolean form "
+            "control; v1 operations also expose sub_image_yn (removed in TourAPI 4.0 v2).",
         )
     if family == "sync_list":
         return (
@@ -439,9 +439,15 @@ def _parameters_for_operation(
             _content_type_param(required=operation.lower() in {"detailintro2", "detailinfo2"}),
         )
     if family == "image_detail":
-        return (
+        image_params = (
             _text("content_id", "contentId", "Content ID", required=True),
             _bool("image_yn", "imageYN", "Include representative image", default=True),
+        )
+        if operation.endswith("2"):
+            # TourAPI 4.0 v2 removed subImageYN; the gateway rejects it with resultCode=10.
+            return image_params
+        return (
+            *image_params,
             _bool("sub_image_yn", "subImageYN", "Include sub images", default=True),
         )
     if family == "sync_list":
