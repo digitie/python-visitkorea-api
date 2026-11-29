@@ -327,8 +327,13 @@ async def test_flat_gateway_parameter_error_maps_to_request_error(fake_client_fa
             TourApiRateLimitError,
             "rate_limit",
         ),
+        ("20", "SERVICE_ACCESS_DENIED_ERROR", TourApiAuthError, "auth"),
+        ("33", "UNSIGNED_CALL_ERROR", TourApiAuthError, "auth"),
         ("01", "APPLICATION_ERROR", TourApiServerError, "server"),
+        ("02", "DB_ERROR", TourApiServerError, "server"),
+        ("04", "HTTP_ERROR", TourApiServerError, "server"),
         ("05", "SERVICETIMEOUT_ERROR", TourApiServerError, "server"),
+        ("99", "UNKNOWN_ERROR", TourApiServerError, "server"),
         ("11", "NO_MANDATORY_REQUEST_PARAMETERS_ERROR(contentId)", TourApiRequestError, "request"),
     ],
 )
@@ -362,3 +367,57 @@ async def test_flat_success_code_without_envelope_stays_parse_error(fake_client_
         await client.area_codes()
 
     assert_error_metadata(exc_info.value, failure_kind="parse", result_code="0000")
+
+
+@pytest.mark.parametrize(
+    ("code", "message"),
+    [("01", "APPLICATION_ERROR"), ("02", "DB_ERROR"), ("05", "SERVICETIMEOUT_ERROR")],
+)
+async def test_enveloped_upstream_fault_codes_are_server_errors(fake_client_factory, code, message):
+    client, _ = fake_client_factory(
+        FakeResponse(tour_payload([], result_code=code, result_msg=message))
+    )
+
+    with pytest.raises(TourApiServerError) as exc_info:
+        await client.area_codes()
+
+    assert_error_metadata(exc_info.value, failure_kind="server", result_code=code)
+
+
+@pytest.mark.parametrize(
+    ("code", "message"),
+    [("01", "APPLICATION_ERROR"), ("02", "DB_ERROR"), ("05", "SERVICETIMEOUT_ERROR")],
+)
+async def test_xml_upstream_fault_codes_are_server_errors(fake_client_factory, code, message):
+    xml = f"""
+    <OpenAPI_ServiceResponse>
+      <cmmMsgHeader>
+        <errMsg>SERVICE ERROR</errMsg>
+        <returnAuthMsg>{message}</returnAuthMsg>
+        <returnReasonCode>{code}</returnReasonCode>
+      </cmmMsgHeader>
+    </OpenAPI_ServiceResponse>
+    """
+    client, _ = fake_client_factory(FakeResponse(text=xml, json_error=ValueError("not json")))
+
+    with pytest.raises(TourApiServerError) as exc_info:
+        await client.area_codes()
+
+    assert_error_metadata(exc_info.value, failure_kind="server", result_code=code)
+
+
+async def test_integer_result_codes_are_normalized(fake_client_factory):
+    # Some gateways send numeric JSON codes: 3 must mean NODATA ("03"), 1 APPLICATION_ERROR ("01").
+    nodata = {"responseTime": "x", "resultCode": 3, "resultMsg": "NODATA_ERROR"}
+    app_error = {"responseTime": "x", "resultCode": 1, "resultMsg": "APPLICATION_ERROR"}
+    enveloped = tour_payload([])
+    enveloped["response"]["header"]["resultCode"] = 3
+    client, _ = fake_client_factory(
+        FakeResponse(nodata), FakeResponse(app_error), FakeResponse(enveloped)
+    )
+
+    assert (await client.area_codes()).items == ()
+    with pytest.raises(TourApiServerError) as exc_info:
+        await client.area_codes()
+    assert_error_metadata(exc_info.value, failure_kind="server", result_code="01")
+    assert (await client.area_codes()).items == ()

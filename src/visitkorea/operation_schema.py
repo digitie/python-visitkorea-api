@@ -8,7 +8,7 @@ from typing import Any, Final, Literal
 
 from .enums import AreaCode, Arrange, ContentType
 from .exceptions import TourApiRequestError
-from .services import SERVICE_BY_KEY, SERVICE_DEFINITIONS, get_api_catalog
+from .services import SERVICE_BY_KEY, SERVICE_DEFINITIONS, get_api_catalog, removed_request_params
 
 ParameterKind = Literal["text", "number", "date", "month", "enum", "boolean", "coordinate"]
 
@@ -307,7 +307,8 @@ def _operation_copy(
         return (
             "Image metadata lookup.",
             "Fetch image URLs for one content item. image_yn is exposed as a boolean form "
-            "control; v1 operations also expose sub_image_yn (removed in TourAPI 4.0 v2).",
+            "control. sub_image_yn is not offered: TourAPI 4.0 v2 and the wellness manual "
+            "removed subImageYN.",
         )
     if family == "sync_list":
         return (
@@ -443,8 +444,10 @@ def _parameters_for_operation(
             _text("content_id", "contentId", "Content ID", required=True),
             _bool("image_yn", "imageYN", "Include representative image", default=True),
         )
-        if operation.endswith("2"):
-            # TourAPI 4.0 v2 removed subImageYN; the gateway rejects it with resultCode=10.
+        # subImageYN only for operations whose manual still lists it — none in today's catalog
+        # (services.REMOVED_REQUEST_PARAMS: every detailImage2 and 웰니스 detailImage dropped it).
+        service_name = SERVICE_BY_KEY[service_id].service_name
+        if "subImageYN" in removed_request_params(service_name, operation):
             return image_params
         return (
             *image_params,

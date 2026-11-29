@@ -355,6 +355,17 @@ def _raise_for_transport_error(
 _SUCCESS_CODES = frozenset({"00", "0000", "0", "NORMAL_CODE", ""})
 
 
+def _result_code(value: Any) -> str:
+    """Normalize a result code: JSON gateways sometimes send integers (``3`` → ``"03"``)."""
+
+    if value is None:
+        return ""
+    text = str(value).strip()
+    if len(text) == 1 and text.isdigit():
+        return text.zfill(2)
+    return text
+
+
 def _raise_for_status(
     response: ResponseLike,
     *,
@@ -418,7 +429,7 @@ def _extract_body(
         )
 
     if "response" not in payload and "resultCode" in payload:
-        if str(payload.get("resultCode", "")).strip() == "03":
+        if _result_code(payload.get("resultCode")) == "03":
             return {}  # NODATA_ERROR: same empty-body meaning as the enveloped "03"
         _raise_for_flat_error(
             payload, endpoint=endpoint, service_name=service_name, service_key=service_key
@@ -443,7 +454,7 @@ def _extract_body(
             failure_kind="parse",
         )
 
-    code = str(header.get("resultCode", "")).strip()
+    code = _result_code(header.get("resultCode"))
     message = str(header.get("resultMsg", "")).strip()
     body = response.get("body", {})
     if code in _SUCCESS_CODES:
@@ -475,7 +486,7 @@ def _raise_for_flat_error(
     request/auth/server error rather than an opaque parse error.
     """
 
-    code = str(payload.get("resultCode", "")).strip()
+    code = _result_code(payload.get("resultCode"))
     message = str(payload.get("resultMsg") or "TourAPI gateway error").strip()
     if code in _SUCCESS_CODES:
         raise TourApiParseError(
@@ -512,7 +523,7 @@ def _raise_for_xml_error(
         if element.text and element.text.strip():
             values[tag] = element.text.strip()
 
-    code = values.get("returnReasonCode", "")
+    code = _result_code(values.get("returnReasonCode"))
     message = (
         values.get("returnAuthMsg")
         or values.get("errMsg")
@@ -544,7 +555,7 @@ def _raise_for_data_error(data: Any, *, endpoint: str, service_name: str, servic
             service_name=service_name,
             failure_kind="parse",
         )
-    code = str(header.get("returnReasonCode", "")).strip()
+    code = _result_code(header.get("returnReasonCode"))
     message = str(
         header.get("returnAuthMsg")
         or header.get("errMsg")
@@ -567,7 +578,10 @@ def _raise_for_result_code(
     text = f"TourAPI returned {code}: {message}" if code else message
     text = _redact_secret(text, service_key)
     upper = f"{code}: {message}".upper()
-    if code in {"20", "21", "30", "31", "32"} or "SERVICE_KEY" in upper or "AUTH" in upper:
+    # 20 SERVICE_ACCESS_DENIED, 21 temporarily disabled key, 30 SERVICE_KEY_IS_NOT_REGISTERED,
+    # 31 DEADLINE_HAS_EXPIRED, 32 UNREGISTERED_IP, 33 UNSIGNED_CALL_ERROR.
+    auth_codes = {"20", "21", "30", "31", "32", "33"}
+    if code in auth_codes or "SERVICE_KEY" in upper or "AUTH" in upper:
         raise TourApiAuthError(
             text,
             result_code=code or None,
