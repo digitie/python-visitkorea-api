@@ -77,6 +77,12 @@ asyncio.run(main())
 typed client와 Hub는 모두 pagination iterator를 제공한다. `Page.has_next_page`는 `total_count`, `page_no`, `num_of_rows`를 기준으로 계산하고, `iter_pages()`는 다음 `pageNo`를 증가시키며 호출한다. `max_pages` 또는 `max_items`는 비정상 응답에 대한 guard로 사용한다. 목록 API의 `NO_DATA`는 빈 iterator이고, 인증/쿼터/서버 오류는 기존 exception mapping을 그대로 따른다.
 async client와 async Hub는 같은 규칙의 async iterator를 제공한다.
 
+### 두루누비 GPX(`gpxpath`)
+
+`Durunubi/courseList`의 `gpxpath`는 두루누비 웹(`https://www.durunubi.kr/...`)의 GPX 1.1 파일이다(2026-11-29
+실호출: `trk/trkseg/trkpt` + `ele`, 1,099점·136 KB 예). `fetch_durunubi_gpx(url)`가 https·허용 호스트만 받아
+`DurunubiGpxTrack`으로 파싱한다. 소요시간 필드는 `crsTotlRqrmHour`(분)다.
+
 ## 코드 체계
 
 ### 공개 enum/type

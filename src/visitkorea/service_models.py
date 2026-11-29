@@ -59,6 +59,30 @@ class DurunubiCourseItem(TourApiModel):
     contents: str | None
     sigun: str | None
     gpx_path: str | None
+    cycle: str | None = None
+    tour_info: str | None = None
+    traveler_info: str | None = None
+    brd_div: str | None = None
+    created_time: str | None = None
+    modified_time: str | None = None
+    raw: RawRecord = Field(repr=False)
+
+
+class PhotoGalleryItem(TourApiModel):
+    """Tourism photo record from the PhotoGalleryService1 service.
+
+    `gallery_content_id` is the gallery's own id; the response has no TourAPI place `contentid`.
+    """
+
+    gallery_content_id: str | None
+    title: str | None
+    web_image_url: str | None
+    photography_month: str | None
+    photography_location: str | None
+    photographer: str | None
+    search_keyword: str | None
+    created_time: str | None
+    modified_time: str | None
     raw: RawRecord = Field(repr=False)
 
 

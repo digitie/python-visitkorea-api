@@ -16,6 +16,7 @@
 |------|--------|------|
 | Python 라이브러리 (typed) | `from visitkorea import KrTourApiClient` | `KorService2` 자주 쓰는 endpoint를 typed method와 Pydantic 모델로 제공 |
 | Python 라이브러리 (generic hub) | `from visitkorea import TourApiHubClient` | 활용신청 목록 27개 서비스 전체를 카탈로그 기반으로 호출 |
+| 두루누비 GPX | `from visitkorea import fetch_durunubi_gpx` | 코스 `gpxpath` GPX 1.1을 허용 호스트(`durunubi.kr`)에서만 받아 점 목록(`DurunubiGpxTrack`)으로 파싱 |
 | CLI | `visitkorea --help` | 터미널에서 키워드/좌표/상세/코드 조회 |
 | 디버그 UI (선택) | `streamlit run examples/streamlit_debug_ui.py` | 전체 서비스 카탈로그를 브라우저에서 탐색하는 내부 도구 (`pip install -e ".[debug-ui]"`) |
 

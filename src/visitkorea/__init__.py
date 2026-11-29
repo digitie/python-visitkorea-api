@@ -15,6 +15,12 @@ from ._service_views import TypedServiceView
 from .client import KrTourApiClient, TourApiClient
 from .debug import DebugRun, debug_error, jsonable, redact_sensitive, save_fixture
 from .display import CopyrightDisplayInfo, clean_tourapi_html, copyright_display_info
+from .durunubi import (
+    DurunubiGpxPoint,
+    DurunubiGpxTrack,
+    fetch_durunubi_gpx,
+    parse_durunubi_gpx,
+)
 from .enums import (
     AREA_CODE_TO_LDONG,
     CLASSIFICATION_SYSTEM_L1,
@@ -67,6 +73,7 @@ from .service_models import (
     GoCampingItem,
     MedicalTourItem,
     OdiiItem,
+    PhotoGalleryItem,
     WellnessTourItem,
 )
 from .services import (
@@ -118,6 +125,8 @@ __all__ = [
     "DateInput",
     "DebugRun",
     "DurunubiCourseItem",
+    "DurunubiGpxPoint",
+    "DurunubiGpxTrack",
     "GoCampingItem",
     "ImageInfo",
     "IntroInfo",
@@ -135,6 +144,7 @@ __all__ = [
     "Page",
     "ParameterOption",
     "PetTourInfo",
+    "PhotoGalleryItem",
     "PlaceCoordinate",
     "RelatedTourItem",
     "RelatedTourServiceClient",
@@ -166,6 +176,7 @@ __all__ = [
     "content_type_label",
     "copyright_display_info",
     "debug_error",
+    "fetch_durunubi_gpx",
     "get_api_catalog",
     "get_api_catalog_entry",
     "get_operation_parameters",
@@ -174,6 +185,7 @@ __all__ = [
     "jsonable",
     "ldong_regn_label",
     "normalize_service_key",
+    "parse_durunubi_gpx",
     "redact_sensitive",
     "resolve_service_key",
     "save_fixture",
