@@ -361,7 +361,23 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-typed 모델이 등록된 서비스: `gocamping`(`GoCampingItem`), `durunubi`(`DurunubiCourseItem`), `datalab`(`DataLabVisitorItem`), `odii`(`OdiiItem`), `medical`(`MedicalTourItem`), `wellness`(`WellnessTourItem`). 등록되지 않은 서비스의 `.typed`는 `TourApiRequestError`를 냅니다. typed 필드명은 매뉴얼 기준이며, 안정성 확인 전까지 `raw`가 단일 기준입니다.
+typed 모델이 등록된 서비스: `gocamping`(`GoCampingItem`), `durunubi`(`DurunubiCourseItem`), `photo_gallery`(`PhotoGalleryItem`), `datalab`(`DataLabVisitorItem`), `odii`(`OdiiItem`), `medical`(`MedicalTourItem`), `wellness`(`WellnessTourItem`). 등록되지 않은 서비스의 `.typed`는 `TourApiRequestError`를 냅니다. typed 필드명은 매뉴얼 기준이며, 안정성 확인 전까지 `raw`가 단일 기준입니다.
+
+### 두루누비 코스 GPX
+
+`courseList`의 `gpxpath`는 data.go.kr 게이트웨이가 아니라 두루누비 웹의 GPX 1.1 파일입니다.
+`fetch_durunubi_gpx(url)`가 받아 `DurunubiGpxTrack`(세그먼트별 `DurunubiGpxPoint(lon, lat, ele)`)으로
+파싱합니다. 응답 값을 그대로 따라가므로 https와 허용 호스트(`durunubi.kr`, `www.durunubi.kr`)만
+부르고, redirect는 따라가지 않으며, 본문 크기 상한(기본 5 MiB)과 DOCTYPE/ENTITY 거부를 둡니다.
+data.go.kr 호출이 아니라 서비스 트래픽 한도에 들지 않습니다. 실패는 `failure_kind`로 나뉩니다
+(URL 거부·4xx·redirect = `request`, 5xx·전송 실패 = `server`, 크기 초과·파싱 = `parse`, 점 없음 = `no_data`).
+
+```python
+from visitkorea import fetch_durunubi_gpx
+
+track = await fetch_durunubi_gpx(course.gpx_path)   # course: DurunubiCourseItem
+print(track.point_count, track.segments[0][0])
+```
 
 ## 재시도, 쿼터, 타임아웃, 캐시
 

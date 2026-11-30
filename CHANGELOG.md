@@ -10,8 +10,14 @@
 - `TourApiHubClient`/서비스 client의 범용 호출도 위 오퍼레이션에 `sub_image_yn`/`subImageYN`을 넘기면 게이트웨이에
   보내기 전에 `TourApiRequestError`(`failure_kind="request"`)로 거절한다(`services.REMOVED_REQUEST_PARAMS` 표).
 
+### 추가
+
+- 두루누비 코스 GPX(`gpxpath`)를 받아 파싱하는 `fetch_durunubi_gpx`/`parse_durunubi_gpx`와 frozen 모델 `DurunubiGpxTrack`·`DurunubiGpxPoint`를 추가했습니다. https·허용 호스트(`durunubi.kr`)만, redirect 거부, 크기 상한, DOCTYPE/ENTITY 거부.
+- 관광사진(`photo_gallery`) typed 행 `PhotoGalleryItem`을 등록했습니다(`galContentId`는 갤러리 자체 id — 장소 `contentid`와 잇는 필드가 응답에 없음).
+
 ### 수정
 
+- `DurunubiCourseItem.required_time`이 매뉴얼·실응답 필드 `crsTotlRqrmHour`(분)를 읽도록 고쳤습니다(종전 `crsTotlRti`는 응답에 없어 늘 None — 2026-11-29 실호출 확인). `cycle`·`tour_info`·`traveler_info`·`brd_div`·`created_time`·`modified_time`을 더했습니다.
 - `detail_images()`(`detailImage2`)가 TourAPI 4.0 v2에서 제거된 `subImageYN`을 보내 게이트웨이가
   HTTP 200 + `{"resultCode":"10","resultMsg":"INVALID_REQUEST_PARAMETER_ERROR(subImageYN)"}`로 모든
   호출을 거절하던 문제를 고쳤다. `sub_image_yn` 인자를 없애고 `imageYN`만 보낸다. 운영 스키마

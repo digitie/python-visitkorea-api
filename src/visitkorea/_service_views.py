@@ -16,6 +16,7 @@ from .service_models import (
     GoCampingItem,
     MedicalTourItem,
     OdiiItem,
+    PhotoGalleryItem,
     WellnessTourItem,
 )
 
@@ -51,12 +52,34 @@ def _durunubi_course_item(row: Mapping[str, Any]) -> DurunubiCourseItem:
         course_idx=strip_or_none(row.get("crsIdx")),
         name=strip_or_none(row.get("crsKorNm")),
         distance=strip_or_none(row.get("crsDstnc")),
-        required_time=strip_or_none(row.get("crsTotlRti")),
+        # 매뉴얼·실응답 필드는 `crsTotlRqrmHour`(분)다. `crsTotlRti`는 옛 이름 fallback.
+        required_time=strip_or_none(row.get("crsTotlRqrmHour") or row.get("crsTotlRti")),
         level=strip_or_none(row.get("crsLevel")),
         summary=strip_or_none(row.get("crsSummary")),
         contents=strip_or_none(row.get("crsContents")),
         sigun=strip_or_none(row.get("sigun")),
         gpx_path=strip_or_none(row.get("gpxpath")),
+        cycle=strip_or_none(row.get("crsCycle")),
+        tour_info=strip_or_none(row.get("crsTourInfo")),
+        traveler_info=strip_or_none(row.get("travelerinfo")),
+        brd_div=strip_or_none(row.get("brdDiv")),
+        created_time=strip_or_none(row.get("createdtime")),
+        modified_time=strip_or_none(row.get("modifiedtime")),
+        raw=row,
+    )
+
+
+def _photo_gallery_item(row: Mapping[str, Any]) -> PhotoGalleryItem:
+    return PhotoGalleryItem(
+        gallery_content_id=strip_or_none(row.get("galContentId")),
+        title=strip_or_none(row.get("galTitle")),
+        web_image_url=strip_or_none(row.get("galWebImageUrl")),
+        photography_month=strip_or_none(row.get("galPhotographyMonth")),
+        photography_location=strip_or_none(row.get("galPhotographyLocation")),
+        photographer=strip_or_none(row.get("galPhotographer")),
+        search_keyword=strip_or_none(row.get("galSearchKeyword")),
+        created_time=strip_or_none(row.get("galCreatedtime")),
+        modified_time=strip_or_none(row.get("galModifiedtime")),
         raw=row,
     )
 
@@ -123,6 +146,7 @@ def _wellness_tour_item(row: Mapping[str, Any]) -> WellnessTourItem:
 SERVICE_ITEM_PARSERS: dict[str, ItemParser] = {
     "gocamping": _gocamping_item,
     "durunubi": _durunubi_course_item,
+    "photo_gallery": _photo_gallery_item,
     "datalab": _datalab_visitor_item,
     "odii": _odii_item,
     "medical": _medical_tour_item,
