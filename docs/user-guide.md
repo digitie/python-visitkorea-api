@@ -554,6 +554,12 @@ typed 모델을 돌려주는 호출은 응답 행이 1개 이상일 때, 모델�
 - `KrTourApiClient(schema_drift="warn")`/`TourApiHubClient(schema_drift="warn")`이면
   `TourApiSchemaDriftWarning`만 내고 결과를 돌려줍니다(그 필드는 `None`). 기본은 `"raise"`입니다.
 - 새 원천 이름은 파서 옆 `RowSchema` 표에 alias로 더합니다.
+- 오류는 `retryable=False`입니다(같은 응답을 다시 받아도 같습니다).
+- 실응답 표본으로 확인하지 못한 표·오퍼레이션(`verified=False`: `detailPetTour2`, 웰니스, 표본을 뜨지 않은 같은
+  모양 오퍼레이션)은 사라져도 경고만 냅니다. 검증 필드와 함께 사라지면 메시지에 `[미검증]`, `unverified_fields`에
+  실립니다. 승격 절차는 `src/visitkorea/_drift.py` 머리말에 있습니다.
+- 모든 형식 변경은 logger `visitkorea`에 매번 WARNING으로 남습니다(키 이름만).
+- 의료관광(`MdclTursmService`)은 `langDivCd=KOR`에도 영문 행을 줍니다(원천 동작). 국문 데이터는 없는 것으로 보입니다.
 
 모든 `TourApiError` 계열 예외에는 관리자 로그용 metadata가 optional 속성으로 들어갑니다. 기존 subclass catch 동작은 그대로 유지되므로 `except TourApiAuthError` 같은 분기는 바꾸지 않아도 됩니다.
 

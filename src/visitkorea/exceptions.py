@@ -80,9 +80,14 @@ class TourApiSchemaDriftError(TourApiParseError):
         missing_fields: ``{model field: (known source keys, ...)}`` absent from every row.
         unknown_keys: keys seen in the rows that no alias table knows (sorted, capped at
             :attr:`MAX_UNKNOWN_KEYS`).
+        unverified_fields: fields in ``missing_fields`` never confirmed against a live sample
+            (marked ``[미검증]`` in the message). If only these vanish, a warning is issued
+            instead of this error.
+        retryable: always ``False`` — a deterministic shape change, not a transient failure.
     """
 
     MAX_UNKNOWN_KEYS = 20
+    retryable = False
 
     def __init__(
         self,
@@ -90,6 +95,7 @@ class TourApiSchemaDriftError(TourApiParseError):
         *,
         missing_fields: dict[str, tuple[str, ...]],
         unknown_keys: tuple[str, ...] = (),
+        unverified_fields: tuple[str, ...] = (),
         endpoint: str | None = None,
         service_name: str | None = None,
     ) -> None:
@@ -102,6 +108,7 @@ class TourApiSchemaDriftError(TourApiParseError):
         )
         self.missing_fields = missing_fields
         self.unknown_keys = unknown_keys
+        self.unverified_fields = unverified_fields
 
 
 class TourApiSchemaDriftWarning(UserWarning):

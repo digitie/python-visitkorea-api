@@ -942,8 +942,8 @@ _IMAGE_INFO = RowSchema({
     "copyright_division_code": ("cpyrhtDivCd",),
 })
 
-#: 2026-12-02 KorService2 `detailPetTour2`는 두 콘텐츠 모두 0행이라 실응답 키를 대조하지 못했다.
-#: 표는 매뉴얼 이름이다.
+#: 미검증: 2026-12-02 KorService2 `detailPetTour2`는 두 콘텐츠 모두 0행이라 실응답 키를 대조하지
+#: 못했다. 표는 매뉴얼 이름이다(`_drift.py`의 승격 절차).
 _PET_TOUR_INFO = RowSchema({
     "content_id": ("contentid",),
     "content_type_id": ("contenttypeid",),
@@ -956,7 +956,7 @@ _PET_TOUR_INFO = RowSchema({
     "related_rental_items": ("relaRntlPrdlst",),
     "related_purchase_items": ("relaPurcPrdlst",),
     "etc_companion_info": ("etcAcmpyInfo",),
-})
+}, verified=False)
 
 
 def _str(schema: RowSchema, row: Mapping[str, Any], name: str) -> str | None:

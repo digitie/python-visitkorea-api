@@ -738,7 +738,7 @@ class RelatedTourServiceClient(TourApiServiceClient):
                 service_name=self.definition.service_name,
             )
             check_schema_drift(
-                rows, _RELATED_TOUR, endpoint=endpoint,
+                rows, _RELATED_TOUR_BY_OPERATION[endpoint], endpoint=endpoint,
                 service_name=self.definition.service_name, mode=self.schema_drift,
             )
             return redact_result(
@@ -900,6 +900,13 @@ _RELATED_TOUR = RowSchema({
         "rlteCtgryLclsNm", "rlteCtgryMclsNm", "rlteCtgrySclsNm", "rlteRank",
     )
 })
+
+#: areaBasedList1은 2026-12-02 표본으로 검증했다. searchKeyword1은 같은 모양으로 문서화됐지만
+#: 표본을 뜨지 않아 미검증이다(`_drift.py`의 승격 절차).
+_RELATED_TOUR_BY_OPERATION = {
+    "areaBasedList1": _RELATED_TOUR,
+    "searchKeyword1": _RELATED_TOUR.as_unverified(),
+}
 
 
 def _related_tour_item(row: Mapping[str, Any]) -> RelatedTourItem:

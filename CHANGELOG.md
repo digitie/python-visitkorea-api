@@ -18,6 +18,14 @@
   파서마다 "모델 필드 → 원천 키" 표(`RowSchema`)를 두고 파서와 검사가 같은 표를 쓴다.
   `KrTourApiClient`/`TourApiHubClient(schema_drift="raise"|"warn")`, 기본 `"raise"`. 원문 `call()`은 검사하지 않는다.
   2026-12-02 실응답 표본(`tests/data/schema-drift/`)으로 현재 표가 원천 키와 맞는지 오프라인 검사한다.
+- 형식 변경 오류는 `retryable=False`다(결정적 오류 — 재시도하지 않는다).
+- **미검증 표**: 실응답 표본을 뜨지 못한 표·오퍼레이션은 미검증(`RowSchema.verified=False`)이다 — `detailPetTour2`
+  (2026-12-02 0행), 웰니스 전부(키 미등록 403, 의료관광 표 복사), 표본을 뜨지 않은 같은 모양 오퍼레이션(고캠핑
+  location/search/sync, 관광사진 검색, Odii 나머지 6종, 의료 위치·동기화, 연관관광지 `searchKeyword1`). 미검증
+  필드만 사라지면 모드와 무관하게 경고만 내고, 검증 필드와 함께 사라지면 메시지에 `[미검증]`, 예외의
+  `unverified_fields`에 실린다. 승격 절차는 `src/visitkorea/_drift.py` 머리말.
+- 모든 형식 변경을 logger `visitkorea`에 매번 WARNING으로 남긴다(키 이름만). `warnings` 기본 필터는 같은 위치
+  반복을 한 번만 보이기 때문이다.
 - **envelope 검사**: 성공 코드·양수 `totalCount`인데 body에 `items` 키가 통째로 없으면 빈 페이지 대신
   `TourApiParseError`다. `items: ""`처럼 키가 있고 빈 것은 그대로 빈 페이지다.
 
@@ -30,6 +38,8 @@
   `addr2`·`firstimage`·`mapx`·`mapy`)만 읽었는데 `MdclTursmService` 실응답(2026-12-02)은 `contentId`·`baseAddr`·
   `detailAddr`·`orgImage`·`mapX`·`mapY`를 준다. 새 이름을 읽는다(옛 이름도 유지). 응답에 콘텐츠 타입 키가 없어
   `content_type_id`는 늘 None이다. 웰니스(`WellnessTursmService`)도 같은 표를 쓴다(키 미등록으로 실응답 미검증).
+  참고: 의료관광 목록은 `langDivCd=KOR`을 보내도 영문(`langDivCd=ENG`) 행을 준다 — `ENG`와 같은 273건, `JPN`은
+  일본어 269건. 라이브러리는 파라미터를 그대로 보낸다(원천 동작, 2026-12-02 실측). 국문 데이터가 없는 것으로 보인다.
 - **Odii typed 행**: 이야기 음성 `audioUrl`(→ `mp3_path`), 관광지 id `tid`(→ `theme_id`), 테마 행 이름 `title`
   (→ `title`)을 읽는다. 지금까지 셋 다 늘 None이었다. `theme_name`(`themaName`)은 현행 응답에 없어 늘 None이다.
 - `DurunubiCourseItem.required_time`이 매뉴얼·실응답 필드 `crsTotlRqrmHour`(분)를 읽도록 고쳤습니다(종전 `crsTotlRti`는 응답에 없어 늘 None — 2026-11-29 실호출 확인). `cycle`·`tour_info`·`traveler_info`·`brd_div`·`created_time`·`modified_time`을 더했습니다.

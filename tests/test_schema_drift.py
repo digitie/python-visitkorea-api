@@ -265,3 +265,99 @@ async def test_empty_items_past_last_page_stays_empty() -> None:
     page_body = {"items": "", "numOfRows": 10, "pageNo": 99, "totalCount": 52}
     async with client_for(page_body) as client:
         assert (await client.area_based_list()).items == ()
+
+
+#: 실응답 표본이 없어 미검증인 표/오퍼레이션. 승격하면 여기서 뺀다(`_drift.py` 절차).
+UNVERIFIED_SERVICE_OPS = {
+    ("gocamping", "locationBasedList"), ("gocamping", "searchList"),
+    ("gocamping", "basedSyncList"), ("photo_gallery", "gallerySearchList1"),
+    ("odii", "themeLocationBasedList"), ("odii", "themeSearchList"),
+    ("odii", "themeBasedSyncList"), ("odii", "storyLocationBasedList"),
+    ("odii", "storySearchList"), ("odii", "storyBasedSyncList"),
+    ("medical", "locationBasedList"), ("medical", "mdclTursmSyncList"),
+    *(("wellness", op) for op in service_views.SERVICE_ROW_SCHEMAS["wellness"]),
+}
+
+
+def test_unverified_sets_are_explicit() -> None:
+    from visitkorea import client as client_module
+    from visitkorea import hub as hub_module
+
+    unverified = {
+        (service, op)
+        for service, ops in service_views.SERVICE_ROW_SCHEMAS.items()
+        for op, schema in ops.items()
+        if not schema.verified
+    }
+    assert unverified == UNVERIFIED_SERVICE_OPS
+    tables = {
+        name for name, value in vars(client_module).items()
+        if isinstance(value, RowSchema) and not value.verified
+    }
+    assert tables == {"_PET_TOUR_INFO"}
+    related = {op for op, s in hub_module._RELATED_TOUR_BY_OPERATION.items() if not s.verified}
+    assert related == {"searchKeyword1"}
+
+
+async def test_wellness_drift_only_warns_even_in_raise_mode(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    page_body = copy.deepcopy(body("medical-areaBasedList"))
+    for row in rows_of(page_body):
+        del row["baseAddr"]
+    async with hub_for(page_body) as hub:
+        with pytest.warns(TourApiSchemaDriftWarning, match=r"addr1<-addr1/baseAddr\[미검증\]"):
+            page = await hub.wellness.typed.area_based_list()
+    assert all(item.addr1 is None for item in page.items)
+    assert any("[미검증]" in r.getMessage() for r in caplog.records if r.name == "visitkorea")
+
+
+async def test_pet_tour_drift_only_warns() -> None:
+    row = {"contentid": "1", "contenttypeid": "12", "acmpyTypeCd": "동반가능"}
+    async with client_for({"items": {"item": [row]}, "numOfRows": 10, "pageNo": 1,
+                           "totalCount": 1}) as client:
+        with pytest.warns(TourApiSchemaDriftWarning, match="미검증"):
+            page = await client.detail_pet_tour("1")
+    assert page.items[0].pet_companion_type == "동반가능"
+
+
+async def test_drift_error_is_not_retryable_and_marks_unverified(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import visitkorea.client as client_module
+
+    mixed = RowSchema(
+        client_module._TOUR_ITEM.fields, client_module._TOUR_ITEM.optional,
+        unverified=frozenset({"zipcode"}),
+    )
+    monkeypatch.setattr(client_module, "_TOUR_ITEM", mixed)
+    page_body = copy.deepcopy(body("kor-areaBasedList2"))
+    for row in rows_of(page_body):
+        del row["zipcode"]
+        row["mapX"] = row.pop("mapx")
+    async with client_for(page_body) as client:
+        with pytest.raises(TourApiSchemaDriftError) as caught:
+            await client.area_based_list()
+    error = caught.value
+    assert error.retryable is False and TourApiSchemaDriftError.retryable is False
+    assert error.unverified_fields == ("zipcode",)
+    assert "zipcode<-zipcode[미검증]" in str(error) and "map_x<-mapx[" not in str(error)
+
+
+async def test_every_drift_is_logged_with_names_only(caplog: pytest.LogCaptureFixture) -> None:
+    """warnings 기본 필터는 같은 위치 반복을 한 번만 보이므로 logger에 매번 남긴다."""
+    page_body = copy.deepcopy(body("kor-areaBasedList2"))
+    for row in rows_of(page_body):
+        del row["mapx"]
+    responses = [FakeResponse(envelope(page_body)) for _ in range(3)]
+    client = KrTourApiClient("TEST_KEY", session=FakeSession(responses), schema_drift="warn")
+    with caplog.at_level("WARNING", logger="visitkorea"):
+        async with client:
+            with pytest.warns(TourApiSchemaDriftWarning):
+                for _ in range(3):
+                    await client.area_based_list()
+    logged = [r for r in caplog.records if r.name == "visitkorea" and "schema drift" in
+              r.getMessage()]
+    assert len(logged) == 3
+    title = rows_of(page_body)[0]["title"]
+    assert all(title not in r.getMessage() and "TEST_KEY" not in r.getMessage() for r in logged)

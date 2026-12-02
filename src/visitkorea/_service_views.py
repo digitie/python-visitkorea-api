@@ -122,8 +122,9 @@ _MEDICAL_FIELDS: dict[str, tuple[str, ...]] = {
 }
 # 의료관광 목록 실응답(2026-12-02)에 콘텐츠 타입 키가 없다 — 늘 None.
 _MEDICAL = RowSchema(_MEDICAL_FIELDS, optional=frozenset({"content_type_id"}))
-# 웰니스는 키 미등록으로 실응답을 대조하지 못했다. 같은 매뉴얼 계열이라 의료관광과 같은 표를 쓴다.
-_WELLNESS = _MEDICAL
+# 미검증: 웰니스는 키 미등록(403)으로 실응답을 대조하지 못했다. 같은 매뉴얼 계열이라 의료관광과
+# 같은 표를 쓰되 미검증으로 둔다(사라져도 경고만).
+_WELLNESS = _MEDICAL.as_unverified()
 
 
 def _s(schema: RowSchema, row: Mapping[str, Any], name: str) -> str | None:
@@ -275,14 +276,28 @@ _ODII_STORY_OPS = (
 )
 _MEDICAL_LIST_OPS = ("areaBasedList", "locationBasedList", "searchKeyword")
 
+
+def _verified_if(sampled: bool, schema: RowSchema) -> RowSchema:
+    return schema if sampled else schema.as_unverified()
+
+
 #: typed view가 형식 변경을 검사하는 (서비스, 오퍼레이션). 행 모양이 서비스 모델과 다른 오퍼레이션
 #: (고캠핑 `imageList`, 두루누비 `routeList`, 상세·코드 오퍼레이션 등)은 검사하지 않는다.
+#: 2026-12-02에 표본을 뜬 오퍼레이션만 검증이다: 고캠핑 basedList, 두루누비 courseList, 관광사진
+#: galleryList1, DataLab 2종, Odii themeBasedList·storyBasedList, 의료 areaBasedList·searchKeyword.
+#: 같은 모양으로 문서화된 나머지는 `as_unverified()`로 둔다.
 SERVICE_ROW_SCHEMAS: dict[str, dict[str, RowSchema]] = {
-    "gocamping": dict.fromkeys(
-        ("basedList", "locationBasedList", "searchList", "basedSyncList"), _GOCAMPING
-    ),
+    "gocamping": {
+        "basedList": _GOCAMPING,
+        **dict.fromkeys(
+            ("locationBasedList", "searchList", "basedSyncList"), _GOCAMPING.as_unverified()
+        ),
+    },
     "durunubi": {"courseList": _DURUNUBI_COURSE},
-    "photo_gallery": dict.fromkeys(("galleryList1", "gallerySearchList1"), _PHOTO_GALLERY),
+    "photo_gallery": {
+        "galleryList1": _PHOTO_GALLERY,
+        "gallerySearchList1": _PHOTO_GALLERY.as_unverified(),
+    },
     "datalab": {
         # 광역 단위 목록에는 시군구가, 기초 단위 목록에는 광역이 없다(2026-12-02 실응답).
         "metcoRegnVisitrDDList": _DATALAB.with_optional("signgu_code", "signgu_name"),
@@ -292,12 +307,21 @@ SERVICE_ROW_SCHEMAS: dict[str, dict[str, RowSchema]] = {
         # 테마 행에는 이야기 id·음성·대본이 없다. 두 행 모두 `themaName`은 오지 않는다(테마 이름은
         # 테마 행의 `title`).
         **{
-            op: _ODII.with_optional("story_id", "mp3_path", "script", "theme_name")
+            op: _verified_if(
+                op == "themeBasedList",
+                _ODII.with_optional("story_id", "mp3_path", "script", "theme_name"),
+            )
             for op in _ODII_THEME_OPS
         },
-        **{op: _ODII.with_optional("theme_name") for op in _ODII_STORY_OPS},
+        **{
+            op: _verified_if(op == "storyBasedList", _ODII.with_optional("theme_name"))
+            for op in _ODII_STORY_OPS
+        },
     },
-    "medical": dict.fromkeys((*_MEDICAL_LIST_OPS, "mdclTursmSyncList"), _MEDICAL),
+    "medical": {
+        op: _verified_if(op in {"areaBasedList", "searchKeyword"}, _MEDICAL)
+        for op in (*_MEDICAL_LIST_OPS, "mdclTursmSyncList")
+    },
     "wellness": dict.fromkeys((*_MEDICAL_LIST_OPS, "wellnessTursmSyncList"), _WELLNESS),
 }
 
