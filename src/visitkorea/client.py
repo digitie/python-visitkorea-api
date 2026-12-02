@@ -27,6 +27,7 @@ from ._convert import (
     yn,
 )
 from ._drift import RowSchema, SchemaDriftMode, check_schema_drift, validate_schema_drift_mode
+from ._drift import logger as drift_logger
 from ._http import (
     DEFAULT_BACKOFF_FACTOR,
     DEFAULT_MAX_BACKOFF,
@@ -47,6 +48,7 @@ from .exceptions import (
     TourApiNoDataError,
     TourApiParseError,
     TourApiRequestError,
+    TourApiSchemaDriftError,
 )
 from .models import (
     CodeItem,
@@ -424,7 +426,8 @@ class KrTourApiClient:
         num_of_rows: int = 10,
     ) -> Page[IntroInfo]:
         params = self._detail_params(content_id, content_type_id, page_no, num_of_rows)
-        return await self._get_page("detailIntro2", params, _intro_info, _INTRO_INFO)
+        schema = _INTRO_BY_CONTENT_TYPE.get(str(params["contentTypeId"]), _INTRO_INFO)
+        return await self._get_page("detailIntro2", params, _intro_info, schema)
 
     async def detail_info(
         self,
@@ -773,6 +776,36 @@ def _resolve_coordinate(
     return PlaceCoordinate(lat=map_y, lon=map_x)
 
 
+def _check_envelope(body: Mapping[str, Any], endpoint: str, service_name: str | None) -> None:
+    """양수 totalCount인데 선언 범위 안의 페이지가 비었으면 envelope 형식 변경이다.
+
+    `items`가 없거나 `""`·`[]`·`{"item": ""}`로 와도 `(pageNo-1)*numOfRows < totalCount`면
+    행이 있어야 한다. 마지막 페이지 너머의 빈 페이지만 정상 빈 결과다.
+    데이터가 없으므로 모드와 무관하게 예외다.
+    """
+    try:
+        total = to_int_or_none(body.get("totalCount")) or 0
+        size = to_int_or_none(body.get("numOfRows"))
+        page = to_int_or_none(body.get("pageNo")) or 1
+    except ValueError:
+        return
+    if total <= 0 or (size and (page - 1) * size >= total):
+        return
+    keys = tuple(sorted(str(key) for key in body)[: TourApiSchemaDriftError.MAX_UNKNOWN_KEYS])
+    message = (
+        f"{endpoint}: schema drift — totalCount={total} but page {page} has no rows "
+        f"(items absent or empty; body keys: {', '.join(keys) or '-'})"
+    )
+    drift_logger.warning(message)
+    raise TourApiSchemaDriftError(
+        message,
+        missing_fields={"items": ("items",)},
+        unknown_keys=keys,
+        endpoint=endpoint,
+        service_name=service_name,
+    )
+
+
 def _extract_items(
     body: Mapping[str, Any],
     endpoint: str,
@@ -780,16 +813,8 @@ def _extract_items(
     service_name: str | None = None,
 ) -> tuple[Mapping[str, Any], ...]:
     items = body.get("items")
-    if "items" not in body and (to_int_or_none(body.get("totalCount")) or 0) > 0:
-        # 성공 코드·양수 totalCount인데 items 키가 통째로 없다 — 빈 결과가 아니라 envelope 형식
-        # 변경이다. (`items: ""`처럼 키가 있고 빈 것은 마지막 페이지 너머의 정상 빈 페이지다.)
-        raise TourApiParseError(
-            f"{endpoint}: response.body reported totalCount but contained no items field",
-            endpoint=endpoint,
-            service_name=service_name,
-            failure_kind="parse",
-        )
     if items in (None, "", []):
+        _check_envelope(body, endpoint, service_name)
         return ()
     item_data: Any
     if isinstance(items, Mapping):
@@ -797,6 +822,7 @@ def _extract_items(
     else:
         item_data = items
     if item_data in (None, "", []):
+        _check_envelope(body, endpoint, service_name)
         return ()
     if isinstance(item_data, Mapping):
         return (item_data,)
@@ -913,6 +939,35 @@ _INTRO_INFO = RowSchema({
     "content_type_id": ("contenttypeid",),
 })
 
+
+def _intro_schema(**fields: tuple[str, ...]) -> RowSchema:
+    return RowSchema({**_INTRO_INFO.fields, **fields})
+
+
+#: detailIntro2 행 키는 contentTypeId마다 접미사가 다르다. kor-travel-map이 원문 행에서 읽어
+#: 저장하는 키(`visitkorea_attractions._INTRO_FIELDS`: 관광지 12·문화시설 14·레포츠 28)를
+#: 타입별로 검사한다.
+#: 2026-12-02 실응답(12: 126508, 14: 3081404·130400, 28: 2770347·2702352)으로 대조했다. 그 타입에
+#: 원천이 아예 두지 않는 키(관광지의 이용요금 등)는 넣지 않는다. 다른 타입은 공통 키만 본다.
+_INTRO_BY_CONTENT_TYPE: dict[str, RowSchema] = {
+    "12": _intro_schema(
+        use_time=("usetime",), rest_date=("restdate",), parking_info=("parking",),
+        info_center=("infocenter",), pet_allowed=("chkpet",),
+    ),
+    "14": _intro_schema(
+        use_time=("usetimeculture",), rest_date=("restdateculture",),
+        parking_info=("parkingculture",), parking_fee=("parkingfee",), use_fee=("usefee",),
+        discount=("discountinfo",), info_center=("infocenterculture",),
+        pet_allowed=("chkpetculture",),
+    ),
+    "28": _intro_schema(
+        use_time=("usetimeleports",), rest_date=("restdateleports",),
+        parking_info=("parkingleports",), parking_fee=("parkingfeeleports",),
+        use_fee=("usefeeleports",), reservation=("reservation",),
+        info_center=("infocenterleports",), pet_allowed=("chkpetleports",),
+    ),
+}
+
 _REPEAT_INFO = RowSchema(
     {
         "content_id": ("contentid",),
@@ -951,7 +1006,9 @@ _PET_TOUR_INFO = RowSchema({
     "pet_companion_possible": ("acmpyPsblCpam",),
     "pet_companion_need": ("acmpyNeedMtr",),
     "accident_risk": ("relaAcdntRiskMtr",),
-    "related_facility_etc": ("relaPosesFcltyetc",),
+    # 옛 KorPetTourService 매뉴얼 이름은 `relaPosesFclty`(관련 구비 시설)로 보인다 — 실응답으로
+    # 확인하지 못해(미검증 표) 두 이름을 다 읽는다.
+    "related_facility_etc": ("relaPosesFclty", "relaPosesFcltyetc"),
     "related_furnished_items": ("relaFrnshPrdlst",),
     "related_rental_items": ("relaRntlPrdlst",),
     "related_purchase_items": ("relaPurcPrdlst",),

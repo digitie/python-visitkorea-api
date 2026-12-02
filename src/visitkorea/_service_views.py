@@ -96,7 +96,9 @@ _DATALAB = RowSchema(_DATALAB_FIELDS)
 #: 2026-12-02 실응답: 이야기 음성은 `audioUrl`, 테마 이름은 테마 행의 `title`이다.
 _ODII_FIELDS: dict[str, tuple[str, ...]] = {
     "story_id": ("stid", "stId"),
-    "title": ("stTitle", "audioTitle", "title", "themaName"),
+    # 이야기 행의 `title`은 소속 관광지 이름이다 — 이야기 제목(`audioTitle`)이 비었을 때 그것을
+    # 대신 쓰지 않도록 행 종류별 표를 나눈다(`_ODII_STORY`/`_ODII_THEME`).
+    "title": ("stTitle", "audioTitle"),
     "theme_id": ("themaId", "tid"),
     "theme_name": ("themaName",),
     "mp3_path": ("mp3path", "audioPath", "audioUrl"),
@@ -105,7 +107,12 @@ _ODII_FIELDS: dict[str, tuple[str, ...]] = {
     "map_x": ("mapX",),
     "map_y": ("mapY",),
 }
-_ODII = RowSchema(_ODII_FIELDS)
+_ODII_STORY = RowSchema(_ODII_FIELDS)
+_ODII_THEME = RowSchema({**_ODII_FIELDS, "title": ("title", "themaName")})
+
+
+def _is_odii_story(row: Mapping[str, Any]) -> bool:
+    return any(key in row for key in ("stid", "stId", "audioTitle", "stTitle"))
 
 #: 의료·웰니스관광(2024 매뉴얼 계열)은 KorService2와 키 이름이 다르다(`contentId`, `baseAddr`,
 #: `detailAddr`, `orgImage`, `mapX`/`mapY`). 옛 KorService2 이름도 계속 읽는다.
@@ -210,7 +217,7 @@ def _datalab_visitor_item(row: Mapping[str, Any]) -> DataLabVisitorItem:
 
 
 def _odii_item(row: Mapping[str, Any]) -> OdiiItem:
-    s = _ODII
+    s = _ODII_STORY if _is_odii_story(row) else _ODII_THEME
     return OdiiItem(
         story_id=_s(s, row, "story_id"),
         title=_s(s, row, "title"),
@@ -309,12 +316,14 @@ SERVICE_ROW_SCHEMAS: dict[str, dict[str, RowSchema]] = {
         **{
             op: _verified_if(
                 op == "themeBasedList",
-                _ODII.with_optional("story_id", "mp3_path", "script", "theme_name"),
+                _ODII_THEME.with_optional("story_id", "mp3_path", "script", "theme_name"),
             )
             for op in _ODII_THEME_OPS
         },
         **{
-            op: _verified_if(op == "storyBasedList", _ODII.with_optional("theme_name"))
+            op: _verified_if(
+                op == "storyBasedList", _ODII_STORY.with_optional("theme_name")
+            )
             for op in _ODII_STORY_OPS
         },
     },

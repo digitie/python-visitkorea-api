@@ -12,6 +12,7 @@ from visitkorea.enums import AreaCode, Arrange, ContentType, Language
 from visitkorea.exceptions import TourApiAuthError, TourApiNoDataError, TourApiRequestError
 
 from .conftest import FakeResponse, FakeSession, tour_payload
+from .drift_rows import INTRO_12, complete
 
 
 def sample_tour_item() -> dict[str, str]:
@@ -304,7 +305,7 @@ async def test_detail_common_parses_detail(fake_client_factory):
 
 
 async def test_detail_intro_info_and_images(fake_client_factory):
-    intro = {"contentid": "1", "contenttypeid": "12", "infocenter": "안내"}
+    intro = complete({"contentid": "1", "contenttypeid": "12", "infocenter": "안내"}, INTRO_12)
     repeat = {
         "contentid": "1",
         "contenttypeid": "25",

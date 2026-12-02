@@ -22,6 +22,7 @@ from visitkorea import (
     OdiiItem,
     TourApiHubClient,
     TourApiParseError,
+    TourApiRequestError,
     TourApiSchemaDriftError,
     TourApiSchemaDriftWarning,
 )
@@ -67,6 +68,8 @@ KOR_SAMPLES: list[tuple[str, KorCall]] = [
     ("kor-areaBasedSyncList2", lambda c: c.area_based_sync_list()),
     ("kor-detailCommon2", lambda c: c.detail_common("126508")),
     ("kor-detailIntro2", lambda c: c.detail_intro("126508", "12")),
+    ("kor-detailIntro2-14-3081404", lambda c: c.detail_intro("3081404", "14")),
+    ("kor-detailIntro2-28-2770347", lambda c: c.detail_intro("2770347", "28")),
     ("kor-detailInfo2", lambda c: c.detail_info("126508", "12")),
     ("kor-detailImage2", lambda c: c.detail_images("126508")),
     ("kor-areaCode2", lambda c: c.area_codes()),
@@ -223,9 +226,9 @@ async def test_raw_call_is_never_checked() -> None:
 
 
 def test_invalid_mode_is_rejected() -> None:
-    with pytest.raises(ValueError, match="schema_drift"):
+    with pytest.raises(TourApiRequestError, match="schema_drift"):
         KrTourApiClient("TEST_KEY", schema_drift="ignore")  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="schema_drift"):
+    with pytest.raises(TourApiRequestError, match="schema_drift"):
         TourApiHubClient("KEY", schema_drift="ignore")  # type: ignore[arg-type]
 
 
@@ -257,7 +260,7 @@ def test_registry_tables_name_model_fields() -> None:
 async def test_body_without_items_but_positive_total_is_not_empty() -> None:
     page_body = {"numOfRows": 10, "pageNo": 1, "totalCount": 52, "rows": []}
     async with client_for(page_body) as client:
-        with pytest.raises(TourApiParseError, match="no items field"):
+        with pytest.raises(TourApiSchemaDriftError, match="has no rows"):
             await client.area_based_list()
 
 
@@ -361,3 +364,47 @@ async def test_every_drift_is_logged_with_names_only(caplog: pytest.LogCaptureFi
     assert len(logged) == 3
     title = rows_of(page_body)[0]["title"]
     assert all(title not in r.getMessage() and "TEST_KEY" not in r.getMessage() for r in logged)
+
+
+async def test_empty_items_within_declared_range_is_drift() -> None:
+    page_body = {"items": "", "numOfRows": 10, "pageNo": 2, "totalCount": 52}
+    async with client_for(page_body) as client:
+        with pytest.raises(TourApiSchemaDriftError, match="has no rows") as caught:
+            await client.area_based_list(page_no=2)
+    assert caught.value.retryable is False
+
+
+async def test_raw_call_empty_items_within_range_is_drift() -> None:
+    page_body = {"items": {"item": ""}, "numOfRows": 10, "pageNo": 1, "totalCount": 3}
+    async with hub_for(page_body) as hub:
+        with pytest.raises(TourApiSchemaDriftError):
+            await hub.call("gocamping", "basedList")
+
+
+async def test_intro_table_follows_content_type() -> None:
+    """kor-travel-map이 원문에서 읽는 소개 키가 타입별로 사라지면 잡는다."""
+    page_body = copy.deepcopy(body("kor-detailIntro2-14-3081404"))
+    for row in rows_of(page_body):
+        row["usetimeCulture"] = row.pop("usetimeculture")
+    async with client_for(page_body) as client:
+        with pytest.raises(TourApiSchemaDriftError) as caught:
+            await client.detail_intro("3081404", "14")
+    assert caught.value.missing_fields == {"use_time": ("usetimeculture",)}
+
+
+async def test_intro_unknown_content_type_checks_common_keys_only() -> None:
+    row = {"contentid": "1", "contenttypeid": "39", "firstmenu": "국밥"}
+    page_body = {"items": {"item": [row]}, "numOfRows": 10, "pageNo": 1, "totalCount": 1}
+    async with client_for(page_body) as client:
+        page = await client.detail_intro("1", "39")
+    assert page.items[0].raw["firstmenu"] == "국밥"
+
+
+async def test_odii_story_with_empty_audio_title_does_not_take_attraction_title() -> None:
+    page_body = copy.deepcopy(body("odii-storyBasedList"))
+    rows = rows_of(page_body)
+    rows[0]["audioTitle"] = ""
+    async with hub_for(page_body) as hub:
+        story = (await hub.odii.typed.call("storyBasedList")).items[0]
+    assert isinstance(story, OdiiItem)
+    assert story.title is None and rows[0]["title"]

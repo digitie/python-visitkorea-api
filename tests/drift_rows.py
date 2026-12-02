@@ -13,6 +13,7 @@ from visitkorea._service_views import SERVICE_ROW_SCHEMAS
 from visitkorea.client import (
     _CODE_ITEM,
     _IMAGE_INFO,
+    _INTRO_BY_CONTENT_TYPE,
     _PET_TOUR_INFO,
     _TOUR_DETAIL,
     _TOUR_ITEM,
@@ -20,6 +21,7 @@ from visitkorea.client import (
 from visitkorea.hub import _RELATED_TOUR
 
 CODE_ITEM = _CODE_ITEM
+INTRO_12 = _INTRO_BY_CONTENT_TYPE["12"]
 IMAGE_INFO = _IMAGE_INFO
 PET_TOUR_INFO = _PET_TOUR_INFO
 TOUR_DETAIL = _TOUR_DETAIL

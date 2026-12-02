@@ -16,7 +16,7 @@ from visitkorea._http import DEFAULT_USER_AGENT, build_session
 from visitkorea.exceptions import TourApiRequestError
 
 from .conftest import FakeAsyncSession, FakeResponse, tour_payload
-from .drift_rows import IMAGE_INFO, complete
+from .drift_rows import IMAGE_INFO, INTRO_12, complete
 from .test_client import sample_tour_item
 from .test_hub import sample_related_tour_item
 
@@ -129,7 +129,9 @@ def test_async_typed_client_endpoint_parity():
                 FakeResponse(tour_payload(row)),
                 FakeResponse(tour_payload(row)),
                 FakeResponse(tour_payload(row | {"homepage": "<a>홈</a>", "overview": "설명"})),
-                FakeResponse(tour_payload({"contentid": "1", "contenttypeid": "12"})),
+                FakeResponse(
+                    tour_payload(complete({"contentid": "1", "contenttypeid": "12"}, INTRO_12))
+                ),
                 FakeResponse(tour_payload({"contentid": "1", "contenttypeid": "25"})),
                 FakeResponse(
                     tour_payload(

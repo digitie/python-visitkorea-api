@@ -38,7 +38,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from .exceptions import TourApiSchemaDriftError, TourApiSchemaDriftWarning
+from .exceptions import TourApiRequestError, TourApiSchemaDriftError, TourApiSchemaDriftWarning
 
 FieldAliases = Mapping[str, tuple[str, ...]]
 SchemaDriftMode = Literal["raise", "warn"]
@@ -100,7 +100,10 @@ class RowSchema:
 
 def validate_schema_drift_mode(mode: str) -> SchemaDriftMode:
     if mode not in SCHEMA_DRIFT_MODES:
-        raise ValueError(f"schema_drift must be one of {SCHEMA_DRIFT_MODES}, got {mode!r}")
+        raise TourApiRequestError(
+            f"schema_drift must be one of {SCHEMA_DRIFT_MODES}, got {mode!r}",
+            failure_kind="request",
+        )
     return mode  # type: ignore[return-value]
 
 

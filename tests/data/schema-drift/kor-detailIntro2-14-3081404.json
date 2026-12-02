@@ -1,0 +1,26 @@
+{
+ "items": {
+  "item": [
+   {
+    "contentid": "3081404",
+    "contenttypeid": "14",
+    "scale": "연면적 5,039.23㎡",
+    "usefee": "무료",
+    "discountinfo": "",
+    "spendtime": "",
+    "parkingfee": "",
+    "infocenterculture": "031-369-1694",
+    "accomcountculture": "",
+    "usetimeculture": "09:00~18:00 (입장 마감 17:30)",
+    "restdateculture": "매주 월요일(단, 월요일이 공휴일인 경우 다음날 휴관) / 1월 1일 / 설·추석 연휴",
+    "parkingculture": "",
+    "chkbabycarriageculture": "",
+    "chkpetculture": "",
+    "chkcreditcardculture": ""
+   }
+  ]
+ },
+ "numOfRows": 1,
+ "pageNo": 1,
+ "totalCount": 1
+}
