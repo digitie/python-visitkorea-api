@@ -26,6 +26,7 @@ from ._convert import (
     to_yyyymmdd,
     yn,
 )
+from ._drift import RowSchema, SchemaDriftMode, check_schema_drift, validate_schema_drift_mode
 from ._http import (
     DEFAULT_BACKOFF_FACTOR,
     DEFAULT_MAX_BACKOFF,
@@ -86,7 +87,15 @@ class KrTourApiClient:
         code_cache: MutableMapping[Any, Page[CodeItem]] | None = None,
         session: SessionLike | None = None,
         service_key_source: str = DEFAULT_SERVICE_KEY_SOURCE,
+        schema_drift: SchemaDriftMode = "raise",
     ) -> None:
+        """``schema_drift``: what to do when a source field's keys vanish from every row.
+
+        The default ``"raise"`` raises :class:`TourApiSchemaDriftError` (a
+        ``TourApiParseError``). ``"warn"`` only emits :class:`TourApiSchemaDriftWarning` and
+        returns the page with that field set to ``None``.
+        """
+        self.schema_drift = validate_schema_drift_mode(schema_drift)
         key = resolve_service_key(
             service_key,
             source=service_key_source,
@@ -233,7 +242,7 @@ class KrTourApiClient:
             page_no=page_no,
             num_of_rows=num_of_rows,
         )
-        return await self._get_page("areaBasedList2", params, _tour_item)
+        return await self._get_page("areaBasedList2", params, _tour_item, _TOUR_ITEM)
 
     async def location_based_list(
         self,
@@ -271,7 +280,9 @@ class KrTourApiClient:
         params.update(
             {"mapX": coordinate_value.lon, "mapY": coordinate_value.lat, "radius": int(radius)}
         )
-        return await self._get_page("locationBasedList2", params, _tour_item)
+        return await self._get_page(
+            "locationBasedList2", params, _tour_item, _TOUR_ITEM_LOCATION
+        )
 
     async def search_keyword(
         self,
@@ -311,7 +322,7 @@ class KrTourApiClient:
             num_of_rows=num_of_rows,
         )
         params["keyword"] = keyword
-        return await self._get_page("searchKeyword2", params, _tour_item)
+        return await self._get_page("searchKeyword2", params, _tour_item, _TOUR_ITEM)
 
     async def search_festival(
         self,
@@ -345,7 +356,9 @@ class KrTourApiClient:
         )
         params["eventStartDate"] = to_yyyymmdd(event_start_date, field="event_start_date")
         params["eventEndDate"] = to_yyyymmdd(event_end_date, field="event_end_date")
-        return await self._get_page("searchFestival2", params, _tour_item)
+        return await self._get_page(
+            "searchFestival2", params, _tour_item, _TOUR_ITEM_FESTIVAL
+        )
 
     async def search_stay(
         self,
@@ -375,7 +388,7 @@ class KrTourApiClient:
             page_no=page_no,
             num_of_rows=num_of_rows,
         )
-        return await self._get_page("searchStay2", params, _tour_item)
+        return await self._get_page("searchStay2", params, _tour_item, _TOUR_ITEM)
 
     async def detail_common(
         self,
@@ -390,6 +403,7 @@ class KrTourApiClient:
             "detailCommon2",
             self._page_params(page_no=page_no, num_of_rows=num_of_rows) | {"contentId": content_id},
             _tour_detail,
+            _TOUR_DETAIL,
         )
         if not page.items:
             raise TourApiNoDataError(
@@ -410,7 +424,7 @@ class KrTourApiClient:
         num_of_rows: int = 10,
     ) -> Page[IntroInfo]:
         params = self._detail_params(content_id, content_type_id, page_no, num_of_rows)
-        return await self._get_page("detailIntro2", params, _intro_info)
+        return await self._get_page("detailIntro2", params, _intro_info, _INTRO_INFO)
 
     async def detail_info(
         self,
@@ -421,7 +435,7 @@ class KrTourApiClient:
         num_of_rows: int = 10,
     ) -> Page[RepeatInfo]:
         params = self._detail_params(content_id, content_type_id, page_no, num_of_rows)
-        return await self._get_page("detailInfo2", params, _repeat_info)
+        return await self._get_page("detailInfo2", params, _repeat_info, _REPEAT_INFO)
 
     async def detail_images(
         self,
@@ -444,7 +458,7 @@ class KrTourApiClient:
             "contentId": content_id,
             "imageYN": yn(image_yn),
         }
-        return await self._get_page("detailImage2", params, _image_info)
+        return await self._get_page("detailImage2", params, _image_info, _IMAGE_INFO)
 
     async def detail_pet_tour(
         self,
@@ -460,7 +474,9 @@ class KrTourApiClient:
         params = self._page_params(page_no=page_no, num_of_rows=num_of_rows) | {
             "contentId": content_id,
         }
-        return await self._get_page("detailPetTour2", params, _pet_tour_info)
+        return await self._get_page(
+            "detailPetTour2", params, _pet_tour_info, _PET_TOUR_INFO
+        )
 
     async def area_based_sync_list(
         self,
@@ -500,7 +516,9 @@ class KrTourApiClient:
             num_of_rows=num_of_rows,
         )
         params["showFlag"] = show_flag
-        return await self._get_page("areaBasedSyncList2", params, _tour_item)
+        return await self._get_page(
+            "areaBasedSyncList2", params, _tour_item, _TOUR_ITEM_SYNC
+        )
 
     async def area_codes(
         self,
@@ -645,7 +663,7 @@ class KrTourApiClient:
         if self._http.closed:
             raise RuntimeError("client is closed")
         if self._code_cache is None:
-            return await self._get_page(endpoint, params, _code_item)
+            return await self._get_page(endpoint, params, _code_item, _CODE_ITEM)
         key = _code_cache_key(endpoint, params)
         cached = self._code_cache.get(key)
         if cached is not None:
@@ -655,7 +673,7 @@ class KrTourApiClient:
             cached = self._code_cache.get(key)
             if cached is not None:
                 return cached
-            page = await self._get_page(endpoint, params, _code_item)
+            page = await self._get_page(endpoint, params, _code_item, _CODE_ITEM)
             self._code_cache[key] = page
             return page
 
@@ -664,6 +682,7 @@ class KrTourApiClient:
         endpoint: str,
         params: Mapping[str, Any],
         parser: Callable[[Mapping[str, Any]], T],
+        schema: RowSchema | None = None,
     ) -> Page[T]:
         try:
             body = await self._http.get(endpoint, params=params)
@@ -677,6 +696,11 @@ class KrTourApiClient:
                     service_name=self.service_name,
                     failure_kind="parse",
                 ) from exc
+            if schema is not None:
+                check_schema_drift(
+                    rows, schema, endpoint=endpoint, service_name=self.service_name,
+                    mode=self.schema_drift,
+                )
             raw_total_count = to_int_or_none(body.get("totalCount"))
             return redact_result(
                 Page(
@@ -777,148 +801,294 @@ def _extract_items(
     )
 
 
+# --- 원천 키 표 -------------------------------------------------------------------
+# 파서마다 "모델 필드 → 원천 키(alias)" 표 하나를 두고 파서와 형식 변경 검사가 같이 쓴다
+# (`_drift.py`). 새 alias는 표에만 더한다. 2026-12-02 KorService2 실응답으로 키 집합을 대조했다
+# (`tests/data/schema-drift/`).
+
+_TOUR_ITEM_FIELDS: dict[str, tuple[str, ...]] = {
+    "content_id": ("contentid",),
+    "content_type_id": ("contenttypeid",),
+    "title": ("title",),
+    "addr1": ("addr1",),
+    "addr2": ("addr2",),
+    "area_code": ("areacode",),
+    "sigungu_code": ("sigungucode",),
+    "cat1": ("cat1",),
+    "cat2": ("cat2",),
+    "cat3": ("cat3",),
+    "l_dong_regn_cd": ("lDongRegnCd",),
+    "l_dong_signgu_cd": ("lDongSignguCd",),
+    "lcls_systm1": ("lclsSystm1",),
+    "lcls_systm2": ("lclsSystm2",),
+    "lcls_systm3": ("lclsSystm3",),
+    "created_time": ("createdtime",),
+    "modified_time": ("modifiedtime",),
+    "tel": ("tel",),
+    "first_image": ("firstimage",),
+    "first_image2": ("firstimage2",),
+    "map_x": ("mapx",),
+    "map_y": ("mapy",),
+    "map_level": ("mlevel",),
+    "distance_m": ("dist",),
+    "zipcode": ("zipcode",),
+    "copyright_division_code": ("cpyrhtDivCd",),
+    "show_flag": ("showflag", "showFlag"),
+    "event_start_date": ("eventstartdate",),
+    "event_end_date": ("eventenddate",),
+    "overview": ("overview",),
+    "homepage": ("homepage",),
+}
+#: 목록 엔드포인트 하나에서만 오는 필드. 그 엔드포인트에서만 검사한다 —
+#: `dist`는 locationBasedList2, `eventstartdate`/`eventenddate`는 searchFestival2,
+#: `showflag`는 areaBasedSyncList2. `overview`/`homepage`는 목록에 오지 않는다(detail 병합용).
+_TOUR_ITEM_ENDPOINT_ONLY = frozenset({
+    "distance_m", "event_start_date", "event_end_date", "show_flag", "overview", "homepage",
+})
+
+
+def _tour_item_schema(*required_extras: str) -> RowSchema:
+    return RowSchema(_TOUR_ITEM_FIELDS, _TOUR_ITEM_ENDPOINT_ONLY - frozenset(required_extras))
+
+
+_TOUR_ITEM = _tour_item_schema()
+_TOUR_ITEM_LOCATION = _tour_item_schema("distance_m")
+_TOUR_ITEM_FESTIVAL = _tour_item_schema("event_start_date", "event_end_date")
+_TOUR_ITEM_SYNC = _tour_item_schema("show_flag")
+
+_TOUR_DETAIL = RowSchema({
+    "content_id": ("contentid",),
+    "content_type_id": ("contenttypeid",),
+    "title": ("title",),
+    "homepage": ("homepage",),
+    "overview": ("overview",),
+    "tel": ("tel",),
+    "tel_name": ("telname",),
+    "addr1": ("addr1",),
+    "addr2": ("addr2",),
+    "zipcode": ("zipcode",),
+    "area_code": ("areacode",),
+    "sigungu_code": ("sigungucode",),
+    "cat1": ("cat1",),
+    "cat2": ("cat2",),
+    "cat3": ("cat3",),
+    "l_dong_regn_cd": ("lDongRegnCd",),
+    "l_dong_signgu_cd": ("lDongSignguCd",),
+    "lcls_systm1": ("lclsSystm1",),
+    "lcls_systm2": ("lclsSystm2",),
+    "lcls_systm3": ("lclsSystm3",),
+    "first_image": ("firstimage",),
+    "first_image2": ("firstimage2",),
+    "map_x": ("mapx",),
+    "map_y": ("mapy",),
+    "map_level": ("mlevel",),
+    "created_time": ("createdtime",),
+    "modified_time": ("modifiedtime",),
+    "copyright_division_code": ("cpyrhtDivCd",),
+})
+
+#: areaCode2·categoryCode2는 `code`/`name`, 목록형(`lDongListYn=Y`·`lclsSystmListYn=Y`)은
+#: 단계별 `…Cd`/`…Nm`을 준다. 앞선 alias가 먼저다.
+_CODE_ITEM = RowSchema({
+    "code": (
+        "code", "lDongRegnCd", "lDongSignguCd", "lclsSystm1Cd", "lclsSystm2Cd", "lclsSystm3Cd",
+    ),
+    "name": (
+        "name", "lDongRegnNm", "lDongSignguNm", "lclsSystm1Nm", "lclsSystm2Nm", "lclsSystm3Nm",
+    ),
+    "rnum": ("rnum",),
+})
+
+_INTRO_INFO = RowSchema({
+    "content_id": ("contentid",),
+    "content_type_id": ("contenttypeid",),
+})
+
+_REPEAT_INFO = RowSchema(
+    {
+        "content_id": ("contentid",),
+        "content_type_id": ("contenttypeid",),
+        "serial_num": ("serialnum",),
+        "info_name": ("infoname",),
+        "info_text": ("infotext",),
+        "field_group": ("fldgubun",),
+        "sub_name": ("subname",),
+        "sub_detail_overview": ("subdetailoverview",),
+        "sub_detail_img": ("subdetailimg",),
+    },
+    # detailInfo2 행 모양은 contentTypeId마다 다르다(여행코스 25: `sub*`, 숙박 32: `room*`,
+    # 그 밖: `serialnum`/`infoname`/`infotext`/`fldgubun`). 공통 키만 검사한다.
+    optional=frozenset({
+        "serial_num", "info_name", "info_text", "field_group",
+        "sub_name", "sub_detail_overview", "sub_detail_img",
+    }),
+)
+
+_IMAGE_INFO = RowSchema({
+    "content_id": ("contentid",),
+    "serial_num": ("serialnum",),
+    "image_name": ("imgname",),
+    "origin_img_url": ("originimgurl",),
+    "small_image_url": ("smallimageurl",),
+    "copyright_division_code": ("cpyrhtDivCd",),
+})
+
+#: 2026-12-02 KorService2 `detailPetTour2`는 두 콘텐츠 모두 0행이라 실응답 키를 대조하지 못했다.
+#: 표는 매뉴얼 이름이다.
+_PET_TOUR_INFO = RowSchema({
+    "content_id": ("contentid",),
+    "content_type_id": ("contenttypeid",),
+    "pet_companion_type": ("acmpyTypeCd",),
+    "pet_companion_possible": ("acmpyPsblCpam",),
+    "pet_companion_need": ("acmpyNeedMtr",),
+    "accident_risk": ("relaAcdntRiskMtr",),
+    "related_facility_etc": ("relaPosesFcltyetc",),
+    "related_furnished_items": ("relaFrnshPrdlst",),
+    "related_rental_items": ("relaRntlPrdlst",),
+    "related_purchase_items": ("relaPurcPrdlst",),
+    "etc_companion_info": ("etcAcmpyInfo",),
+})
+
+
+def _str(schema: RowSchema, row: Mapping[str, Any], name: str) -> str | None:
+    return strip_or_none(schema.first(row, name))
+
+
 def _tour_item(row: Mapping[str, Any]) -> TourItem:
+    s = _TOUR_ITEM
     return TourItem(
-        content_id=strip_or_none(row.get("contentid")),
-        content_type_id=strip_or_none(row.get("contenttypeid")),
-        title=strip_or_none(row.get("title")),
-        addr1=strip_or_none(row.get("addr1")),
-        addr2=strip_or_none(row.get("addr2")),
-        area_code=strip_or_none(row.get("areacode")),
-        sigungu_code=strip_or_none(row.get("sigungucode")),
-        cat1=strip_or_none(row.get("cat1")),
-        cat2=strip_or_none(row.get("cat2")),
-        cat3=strip_or_none(row.get("cat3")),
-        l_dong_regn_cd=strip_or_none(row.get("lDongRegnCd")),
-        l_dong_signgu_cd=strip_or_none(row.get("lDongSignguCd")),
-        lcls_systm1=strip_or_none(row.get("lclsSystm1")),
-        lcls_systm2=strip_or_none(row.get("lclsSystm2")),
-        lcls_systm3=strip_or_none(row.get("lclsSystm3")),
-        created_time=parse_tour_datetime(row.get("createdtime")),
-        modified_time=parse_tour_datetime(row.get("modifiedtime")),
-        tel=strip_or_none(row.get("tel")),
-        first_image=strip_or_none(row.get("firstimage")),
-        first_image2=strip_or_none(row.get("firstimage2")),
-        map_x=to_float_or_none(row.get("mapx")),
-        map_y=to_float_or_none(row.get("mapy")),
-        map_level=strip_or_none(row.get("mlevel")),
-        distance_m=to_float_or_none(row.get("dist")),
-        zipcode=strip_or_none(row.get("zipcode")),
-        copyright_division_code=strip_or_none(row.get("cpyrhtDivCd")),
-        show_flag=strip_or_none(row.get("showflag") or row.get("showFlag")),
-        event_start_date=strip_or_none(row.get("eventstartdate")),
-        event_end_date=strip_or_none(row.get("eventenddate")),
-        overview=strip_or_none(row.get("overview")),
-        homepage=strip_or_none(row.get("homepage")),
+        content_id=_str(s, row, "content_id"),
+        content_type_id=_str(s, row, "content_type_id"),
+        title=_str(s, row, "title"),
+        addr1=_str(s, row, "addr1"),
+        addr2=_str(s, row, "addr2"),
+        area_code=_str(s, row, "area_code"),
+        sigungu_code=_str(s, row, "sigungu_code"),
+        cat1=_str(s, row, "cat1"),
+        cat2=_str(s, row, "cat2"),
+        cat3=_str(s, row, "cat3"),
+        l_dong_regn_cd=_str(s, row, "l_dong_regn_cd"),
+        l_dong_signgu_cd=_str(s, row, "l_dong_signgu_cd"),
+        lcls_systm1=_str(s, row, "lcls_systm1"),
+        lcls_systm2=_str(s, row, "lcls_systm2"),
+        lcls_systm3=_str(s, row, "lcls_systm3"),
+        created_time=parse_tour_datetime(s.first(row, "created_time")),
+        modified_time=parse_tour_datetime(s.first(row, "modified_time")),
+        tel=_str(s, row, "tel"),
+        first_image=_str(s, row, "first_image"),
+        first_image2=_str(s, row, "first_image2"),
+        map_x=to_float_or_none(s.first(row, "map_x")),
+        map_y=to_float_or_none(s.first(row, "map_y")),
+        map_level=_str(s, row, "map_level"),
+        distance_m=to_float_or_none(s.first(row, "distance_m")),
+        zipcode=_str(s, row, "zipcode"),
+        copyright_division_code=_str(s, row, "copyright_division_code"),
+        show_flag=_str(s, row, "show_flag"),
+        event_start_date=_str(s, row, "event_start_date"),
+        event_end_date=_str(s, row, "event_end_date"),
+        overview=_str(s, row, "overview"),
+        homepage=_str(s, row, "homepage"),
         raw=row,
     )
 
 
 def _tour_detail(row: Mapping[str, Any]) -> TourDetail:
+    s = _TOUR_DETAIL
     return TourDetail(
-        content_id=strip_or_none(row.get("contentid")),
-        content_type_id=strip_or_none(row.get("contenttypeid")),
-        title=strip_or_none(row.get("title")),
-        homepage=strip_or_none(row.get("homepage")),
-        overview=strip_or_none(row.get("overview")),
-        tel=strip_or_none(row.get("tel")),
-        tel_name=strip_or_none(row.get("telname")),
-        addr1=strip_or_none(row.get("addr1")),
-        addr2=strip_or_none(row.get("addr2")),
-        zipcode=strip_or_none(row.get("zipcode")),
-        area_code=strip_or_none(row.get("areacode")),
-        sigungu_code=strip_or_none(row.get("sigungucode")),
-        cat1=strip_or_none(row.get("cat1")),
-        cat2=strip_or_none(row.get("cat2")),
-        cat3=strip_or_none(row.get("cat3")),
-        l_dong_regn_cd=strip_or_none(row.get("lDongRegnCd")),
-        l_dong_signgu_cd=strip_or_none(row.get("lDongSignguCd")),
-        lcls_systm1=strip_or_none(row.get("lclsSystm1")),
-        lcls_systm2=strip_or_none(row.get("lclsSystm2")),
-        lcls_systm3=strip_or_none(row.get("lclsSystm3")),
-        first_image=strip_or_none(row.get("firstimage")),
-        first_image2=strip_or_none(row.get("firstimage2")),
-        map_x=to_float_or_none(row.get("mapx")),
-        map_y=to_float_or_none(row.get("mapy")),
-        map_level=strip_or_none(row.get("mlevel")),
-        created_time=parse_tour_datetime(row.get("createdtime")),
-        modified_time=parse_tour_datetime(row.get("modifiedtime")),
-        copyright_division_code=strip_or_none(row.get("cpyrhtDivCd")),
+        content_id=_str(s, row, "content_id"),
+        content_type_id=_str(s, row, "content_type_id"),
+        title=_str(s, row, "title"),
+        homepage=_str(s, row, "homepage"),
+        overview=_str(s, row, "overview"),
+        tel=_str(s, row, "tel"),
+        tel_name=_str(s, row, "tel_name"),
+        addr1=_str(s, row, "addr1"),
+        addr2=_str(s, row, "addr2"),
+        zipcode=_str(s, row, "zipcode"),
+        area_code=_str(s, row, "area_code"),
+        sigungu_code=_str(s, row, "sigungu_code"),
+        cat1=_str(s, row, "cat1"),
+        cat2=_str(s, row, "cat2"),
+        cat3=_str(s, row, "cat3"),
+        l_dong_regn_cd=_str(s, row, "l_dong_regn_cd"),
+        l_dong_signgu_cd=_str(s, row, "l_dong_signgu_cd"),
+        lcls_systm1=_str(s, row, "lcls_systm1"),
+        lcls_systm2=_str(s, row, "lcls_systm2"),
+        lcls_systm3=_str(s, row, "lcls_systm3"),
+        first_image=_str(s, row, "first_image"),
+        first_image2=_str(s, row, "first_image2"),
+        map_x=to_float_or_none(s.first(row, "map_x")),
+        map_y=to_float_or_none(s.first(row, "map_y")),
+        map_level=_str(s, row, "map_level"),
+        created_time=parse_tour_datetime(s.first(row, "created_time")),
+        modified_time=parse_tour_datetime(s.first(row, "modified_time")),
+        copyright_division_code=_str(s, row, "copyright_division_code"),
         raw=row,
     )
 
 
 def _code_item(row: Mapping[str, Any]) -> CodeItem:
+    s = _CODE_ITEM
     return CodeItem(
-        code=strip_or_none(
-            row.get("code")
-            or row.get("lDongRegnCd")
-            or row.get("lDongSignguCd")
-            or row.get("lclsSystm1Cd")
-            or row.get("lclsSystm2Cd")
-            or row.get("lclsSystm3Cd")
-        ),
-        name=strip_or_none(
-            row.get("name")
-            or row.get("lDongRegnNm")
-            or row.get("lDongSignguNm")
-            or row.get("lclsSystm1Nm")
-            or row.get("lclsSystm2Nm")
-            or row.get("lclsSystm3Nm")
-        ),
-        rnum=to_int_or_none(row.get("rnum")),
+        code=_str(s, row, "code"),
+        name=_str(s, row, "name"),
+        rnum=to_int_or_none(s.first(row, "rnum")),
         raw=row,
     )
 
 
 def _intro_info(row: Mapping[str, Any]) -> IntroInfo:
+    s = _INTRO_INFO
     return IntroInfo(
-        content_id=strip_or_none(row.get("contentid")),
-        content_type_id=strip_or_none(row.get("contenttypeid")),
+        content_id=_str(s, row, "content_id"),
+        content_type_id=_str(s, row, "content_type_id"),
         raw=row,
     )
 
 
 def _repeat_info(row: Mapping[str, Any]) -> RepeatInfo:
+    s = _REPEAT_INFO
     return RepeatInfo(
-        content_id=strip_or_none(row.get("contentid")),
-        content_type_id=strip_or_none(row.get("contenttypeid")),
-        serial_num=strip_or_none(row.get("serialnum")),
-        info_name=strip_or_none(row.get("infoname")),
-        info_text=strip_or_none(row.get("infotext")),
-        field_group=strip_or_none(row.get("fldgubun")),
-        sub_name=strip_or_none(row.get("subname")),
-        sub_detail_overview=strip_or_none(row.get("subdetailoverview")),
-        sub_detail_img=strip_or_none(row.get("subdetailimg")),
+        content_id=_str(s, row, "content_id"),
+        content_type_id=_str(s, row, "content_type_id"),
+        serial_num=_str(s, row, "serial_num"),
+        info_name=_str(s, row, "info_name"),
+        info_text=_str(s, row, "info_text"),
+        field_group=_str(s, row, "field_group"),
+        sub_name=_str(s, row, "sub_name"),
+        sub_detail_overview=_str(s, row, "sub_detail_overview"),
+        sub_detail_img=_str(s, row, "sub_detail_img"),
         raw=row,
     )
 
 
 def _image_info(row: Mapping[str, Any]) -> ImageInfo:
+    s = _IMAGE_INFO
     return ImageInfo(
-        content_id=strip_or_none(row.get("contentid")),
-        serial_num=strip_or_none(row.get("serialnum")),
-        image_name=strip_or_none(row.get("imgname")),
-        origin_img_url=strip_or_none(row.get("originimgurl")),
-        small_image_url=strip_or_none(row.get("smallimageurl")),
-        copyright_division_code=strip_or_none(row.get("cpyrhtDivCd")),
+        content_id=_str(s, row, "content_id"),
+        serial_num=_str(s, row, "serial_num"),
+        image_name=_str(s, row, "image_name"),
+        origin_img_url=_str(s, row, "origin_img_url"),
+        small_image_url=_str(s, row, "small_image_url"),
+        copyright_division_code=_str(s, row, "copyright_division_code"),
         raw=row,
     )
 
 
 def _pet_tour_info(row: Mapping[str, Any]) -> PetTourInfo:
+    s = _PET_TOUR_INFO
     return PetTourInfo(
-        content_id=strip_or_none(row.get("contentid")),
-        content_type_id=strip_or_none(row.get("contenttypeid")),
-        pet_companion_type=strip_or_none(row.get("acmpyTypeCd")),
-        pet_companion_possible=strip_or_none(row.get("acmpyPsblCpam")),
-        pet_companion_need=strip_or_none(row.get("acmpyNeedMtr")),
-        accident_risk=strip_or_none(row.get("relaAcdntRiskMtr")),
-        related_facility_etc=strip_or_none(row.get("relaPosesFcltyetc")),
-        related_furnished_items=strip_or_none(row.get("relaFrnshPrdlst")),
-        related_rental_items=strip_or_none(row.get("relaRntlPrdlst")),
-        related_purchase_items=strip_or_none(row.get("relaPurcPrdlst")),
-        etc_companion_info=strip_or_none(row.get("etcAcmpyInfo")),
+        content_id=_str(s, row, "content_id"),
+        content_type_id=_str(s, row, "content_type_id"),
+        pet_companion_type=_str(s, row, "pet_companion_type"),
+        pet_companion_possible=_str(s, row, "pet_companion_possible"),
+        pet_companion_need=_str(s, row, "pet_companion_need"),
+        accident_risk=_str(s, row, "accident_risk"),
+        related_facility_etc=_str(s, row, "related_facility_etc"),
+        related_furnished_items=_str(s, row, "related_furnished_items"),
+        related_rental_items=_str(s, row, "related_rental_items"),
+        related_purchase_items=_str(s, row, "related_purchase_items"),
+        etc_companion_info=_str(s, row, "etc_companion_info"),
         raw=row,
     )
 

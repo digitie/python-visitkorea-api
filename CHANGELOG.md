@@ -12,11 +12,24 @@
 
 ### 추가
 
+- **원천 형식 변경 감지**: typed 응답 행이 1개 이상인데, 모델이 원천에서 읽는 필드의 알려진 키가 **모든 행에서
+  하나도 없으면** `TourApiSchemaDriftError`(`TourApiParseError` 하위, `result_code="SCHEMA_DRIFT"`)를 낸다.
+  키가 있고 값이 빈 것·희소 필드·0행은 정상이고, 새 키는 실패 사유가 아니라 메시지(`unknown_keys`)에만 실린다.
+  파서마다 "모델 필드 → 원천 키" 표(`RowSchema`)를 두고 파서와 검사가 같은 표를 쓴다.
+  `KrTourApiClient`/`TourApiHubClient(schema_drift="raise"|"warn")`, 기본 `"raise"`. 원문 `call()`은 검사하지 않는다.
+  2026-12-02 실응답 표본(`tests/data/schema-drift/`)으로 현재 표가 원천 키와 맞는지 오프라인 검사한다.
+
 - 두루누비 코스 GPX(`gpxpath`)를 받아 파싱하는 `fetch_durunubi_gpx`/`parse_durunubi_gpx`와 frozen 모델 `DurunubiGpxTrack`·`DurunubiGpxPoint`를 추가했습니다. https·허용 호스트(`durunubi.kr`)만, redirect 거부, 크기 상한, DOCTYPE/ENTITY 거부.
 - 관광사진(`photo_gallery`) typed 행 `PhotoGalleryItem`을 등록했습니다(`galContentId`는 갤러리 자체 id — 장소 `contentid`와 잇는 필드가 응답에 없음).
 
 ### 수정
 
+- **의료관광 typed 행이 거의 전부 None이던 문제**: `MedicalTourItem`이 KorService2 이름(`contentid`·`addr1`·
+  `addr2`·`firstimage`·`mapx`·`mapy`)만 읽었는데 `MdclTursmService` 실응답(2026-12-02)은 `contentId`·`baseAddr`·
+  `detailAddr`·`orgImage`·`mapX`·`mapY`를 준다. 새 이름을 읽는다(옛 이름도 유지). 응답에 콘텐츠 타입 키가 없어
+  `content_type_id`는 늘 None이다. 웰니스(`WellnessTursmService`)도 같은 표를 쓴다(키 미등록으로 실응답 미검증).
+- **Odii typed 행**: 이야기 음성 `audioUrl`(→ `mp3_path`), 관광지 id `tid`(→ `theme_id`), 테마 행 이름 `title`
+  (→ `title`)을 읽는다. 지금까지 셋 다 늘 None이었다. `theme_name`(`themaName`)은 현행 응답에 없어 늘 None이다.
 - `DurunubiCourseItem.required_time`이 매뉴얼·실응답 필드 `crsTotlRqrmHour`(분)를 읽도록 고쳤습니다(종전 `crsTotlRti`는 응답에 없어 늘 None — 2026-11-29 실호출 확인). `cycle`·`tour_info`·`traveler_info`·`brd_div`·`created_time`·`modified_time`을 더했습니다.
 - `detail_images()`(`detailImage2`)가 TourAPI 4.0 v2에서 제거된 `subImageYN`을 보내 게이트웨이가
   HTTP 200 + `{"resultCode":"10","resultMsg":"INVALID_REQUEST_PARAMETER_ERROR(subImageYN)"}`로 모든

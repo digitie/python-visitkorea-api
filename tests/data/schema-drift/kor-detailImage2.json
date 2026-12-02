@@ -1,0 +1,33 @@
+{
+ "items": {
+  "item": [
+   {
+    "contentid": "126508",
+    "originimgurl": "https://tong.visitkorea.or.kr/cms/resource/99/3487599_image2_1.jpg",
+    "imgname": "경복궁",
+    "smallimageurl": "https://tong.visitkorea.or.kr/cms/resource/99/3487599_image2_1.jpg",
+    "cpyrhtDivCd": "Type1",
+    "serialnum": "3487599_1"
+   },
+   {
+    "contentid": "126508",
+    "originimgurl": "https://tong.visitkorea.or.kr/cms/resource/01/3487601_image2_1.jpg",
+    "imgname": "경복궁",
+    "smallimageurl": "https://tong.visitkorea.or.kr/cms/resource/01/3487601_image2_1.jpg",
+    "cpyrhtDivCd": "Type1",
+    "serialnum": "3487601_2"
+   },
+   {
+    "contentid": "126508",
+    "originimgurl": "https://tong.visitkorea.or.kr/cms/resource/94/3487594_image2_1.jpg",
+    "imgname": "경복궁",
+    "smallimageurl": "https://tong.visitkorea.or.kr/cms/resource/94/3487594_image2_1.jpg",
+    "cpyrhtDivCd": "Type1",
+    "serialnum": "3487594_3"
+   }
+  ]
+ },
+ "numOfRows": 3,
+ "pageNo": 1,
+ "totalCount": 10
+}

@@ -1,0 +1,45 @@
+{
+ "items": {
+  "item": [
+   {
+    "galContentId": "3591024",
+    "galContentTypeId": "17",
+    "galTitle": "하도해수욕장",
+    "galWebImageUrl": "https://tong.visitkorea.or.kr/cms2/website/24/3591024.jpg",
+    "galCreatedtime": "20251231160030",
+    "galModifiedtime": "20261116202132",
+    "galPhotographyMonth": "202509",
+    "galPhotographyLocation": "제주특별자치도 제주시 구좌읍",
+    "galPhotographer": "김계호",
+    "galSearchKeyword": "하도해수욕장, 제주특별자치도 제주시, 제주도, 바다, 바닷가, 보트, 자전거, 사진기자단, 프레임코리아3기"
+   },
+   {
+    "galContentId": "3590383",
+    "galContentTypeId": "17",
+    "galTitle": "금호꽃섬",
+    "galWebImageUrl": "https://tong.visitkorea.or.kr/cms2/website/83/3590383.jpg",
+    "galCreatedtime": "20251231103347",
+    "galModifiedtime": "20261104104908",
+    "galPhotographyMonth": "202509",
+    "galPhotographyLocation": "대구광역시 북구 노곡동",
+    "galPhotographer": "이환우",
+    "galSearchKeyword": "금호꽃섬,대구광역시 북구,하중도,산책로,산책길,코스모스,꽃밭,느티나무,금호강,9월 추천여행지,사진기자단,프레임코리아3기"
+   },
+   {
+    "galContentId": "3591043",
+    "galContentTypeId": "17",
+    "galTitle": "저지곶자왈",
+    "galWebImageUrl": "https://tong.visitkorea.or.kr/cms2/website/43/3591043.jpg",
+    "galCreatedtime": "20251231161942",
+    "galModifiedtime": "20251231162015",
+    "galPhotographyMonth": "202509",
+    "galPhotographyLocation": "제주특별자치도 제주시 한경면",
+    "galPhotographer": "천건엽",
+    "galSearchKeyword": "저지곶자왈, 제주특별자치도 제주시, 제주도, 자연관광지, 자연생태관광지, 숲, 산책로, 산책길, 9월 추천여행지, 사진기자단, 프레임코리아3기"
+   }
+  ]
+ },
+ "numOfRows": 3,
+ "pageNo": 1,
+ "totalCount": 6115
+}

@@ -1,0 +1,39 @@
+{
+ "items": {
+  "item": [
+   {
+    "signguCode": "11110",
+    "signguNm": "종로구",
+    "daywkDivCd": "7",
+    "daywkDivNm": "일요일",
+    "touDivCd": "1",
+    "touDivNm": "현지인(a)",
+    "touNum": "108661.0",
+    "baseYmd": "20261101"
+   },
+   {
+    "signguCode": "11110",
+    "signguNm": "종로구",
+    "daywkDivCd": "7",
+    "daywkDivNm": "일요일",
+    "touDivCd": "2",
+    "touDivNm": "외지인(b)",
+    "touNum": "330169.0",
+    "baseYmd": "20261101"
+   },
+   {
+    "signguCode": "11110",
+    "signguNm": "종로구",
+    "daywkDivCd": "7",
+    "daywkDivNm": "일요일",
+    "touDivCd": "3",
+    "touDivNm": "외국인(c)",
+    "touNum": "45851.40999999999",
+    "baseYmd": "20261101"
+   }
+  ]
+ },
+ "numOfRows": 3,
+ "pageNo": 1,
+ "totalCount": 807
+}
