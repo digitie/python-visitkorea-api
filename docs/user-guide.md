@@ -535,7 +535,31 @@ TourApiError
 ├── TourApiNoDataError
 ├── TourApiServerError
 └── TourApiParseError
+    └── TourApiSchemaDriftError
 ```
+
+### 원천 형식 변경 감지 (schema drift)
+
+typed 모델을 돌려주는 호출은 응답 행이 1개 이상일 때, 모델이 원천에서 읽는 필드의 알려진 키(alias)가
+**모든 행에서 하나도 없으면** `TourApiSchemaDriftError`(`TourApiParseError` 하위, `failure_kind="parse"`,
+`result_code="SCHEMA_DRIFT"`)를 냅니다. 원천이 필드 이름을 바꿨다는 뜻이라 조용히 `None`으로 채우지 않습니다.
+속성은 `missing_fields`(`{모델 필드: (원천 키, ...)}`)와 `unknown_keys`(응답에서 처음 보는 키, 최대 20개)이고
+값은 싣지 않습니다.
+
+- 키가 있고 값이 빈 것(`""`, null), 일부 행에서만 없는 희소 필드, 0행 응답은 정상입니다.
+- 새 키가 생긴 것만으로는 실패하지 않습니다.
+- 대상: `KrTourApiClient`의 목록·상세·코드 메서드, `related_tour`, 그리고 `.typed` 뷰 중 표가 등록된
+  오퍼레이션(`_service_views.SERVICE_ROW_SCHEMAS`). 원문 `call()`은 검사하지 않습니다.
+- 엔드포인트 하나에서만 오는 필드(`dist`·`eventstartdate`·`showflag` 등)는 그 엔드포인트에서만 검사합니다.
+- `KrTourApiClient(schema_drift="warn")`/`TourApiHubClient(schema_drift="warn")`이면
+  `TourApiSchemaDriftWarning`만 내고 결과를 돌려줍니다(그 필드는 `None`). 기본은 `"raise"`입니다.
+- 새 원천 이름은 파서 옆 `RowSchema` 표에 alias로 더합니다.
+- 오류는 `retryable=False`입니다(같은 응답을 다시 받아도 같습니다).
+- 실응답 표본으로 확인하지 못한 표·오퍼레이션(`verified=False`: `detailPetTour2`, 웰니스, 표본을 뜨지 않은 같은
+  모양 오퍼레이션)은 사라져도 경고만 냅니다. 검증 필드와 함께 사라지면 메시지에 `[미검증]`, `unverified_fields`에
+  실립니다. 승격 절차는 `src/visitkorea/_drift.py` 머리말에 있습니다.
+- 모든 형식 변경은 logger `visitkorea`에 매번 WARNING으로 남습니다(키 이름만).
+- 의료관광(`MdclTursmService`)은 `langDivCd=KOR`에도 영문 행을 줍니다(원천 동작). 국문 데이터는 없는 것으로 보입니다.
 
 모든 `TourApiError` 계열 예외에는 관리자 로그용 metadata가 optional 속성으로 들어갑니다. 기존 subclass catch 동작은 그대로 유지되므로 `except TourApiAuthError` 같은 분기는 바꾸지 않아도 됩니다.
 

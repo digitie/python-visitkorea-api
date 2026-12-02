@@ -11,6 +11,7 @@ from kraddr.base import PlaceCoordinate
 
 from ._auth import DEFAULT_SERVICE_KEY_SOURCE, resolve_service_key
 from ._convert import enum_value, strip_or_none, to_int_or_none, to_yyyymmdd, without_none, yn
+from ._drift import RowSchema, SchemaDriftMode, check_schema_drift, validate_schema_drift_mode
 from ._http import (
     DEFAULT_BACKOFF_FACTOR,
     DEFAULT_MAX_BACKOFF,
@@ -59,7 +60,13 @@ class TourApiHubClient:
         rate_limiter: AsyncTokenBucket | None = None,
         session: SessionLike | None = None,
         service_key_source: str = DEFAULT_SERVICE_KEY_SOURCE,
+        schema_drift: SchemaDriftMode = "raise",
     ) -> None:
+        """``schema_drift`` applies to typed rows (``.typed`` views, ``related_tour``).
+
+        Raw ``call()`` pages are returned as-is and are never checked.
+        """
+        self.schema_drift = validate_schema_drift_mode(schema_drift)
         key = resolve_service_key(
             service_key,
             source=service_key_source,
@@ -173,6 +180,7 @@ class TourApiHubClient:
             max_backoff=self.max_backoff,
             rate_limiter=self.rate_limiter,
             session=self.session,
+            schema_drift=self.schema_drift,
         )
         client._http._parent_is_closed = lambda: self.closed
         self._service_clients[definition.key] = client
@@ -378,8 +386,10 @@ class TourApiServiceClient:
         max_rps: float = 5.0,
         rate_limiter: AsyncTokenBucket | None = None,
         session: SessionLike | None,
+        schema_drift: SchemaDriftMode = "raise",
     ) -> None:
         self.definition = definition
+        self.schema_drift = validate_schema_drift_mode(schema_drift)
         self.rate_limiter = rate_limiter if rate_limiter is not None else AsyncTokenBucket(max_rps)
         self._operation_by_alias = _operation_aliases(definition.operations)
         self._http = TourApiHttp(
@@ -727,6 +737,10 @@ class RelatedTourServiceClient(TourApiServiceClient):
                 endpoint=endpoint,
                 service_name=self.definition.service_name,
             )
+            check_schema_drift(
+                rows, _RELATED_TOUR_BY_OPERATION[endpoint], endpoint=endpoint,
+                service_name=self.definition.service_name, mode=self.schema_drift,
+            )
             return redact_result(
                 Page(
                     items=parsed,
@@ -878,24 +892,24 @@ def _pythonic_params(params: Mapping[str, Any]) -> dict[str, Any]:
     return converted
 
 
-def _related_tour_item(row: Mapping[str, Any]) -> RelatedTourItem:
-    return RelatedTourItem(
-        baseYm=strip_or_none(row.get("baseYm")),
-        tAtsCd=strip_or_none(row.get("tAtsCd")),
-        tAtsNm=strip_or_none(row.get("tAtsNm")),
-        areaCd=strip_or_none(row.get("areaCd")),
-        areaNm=strip_or_none(row.get("areaNm")),
-        signguCd=strip_or_none(row.get("signguCd")),
-        signguNm=strip_or_none(row.get("signguNm")),
-        rlteTatsCd=strip_or_none(row.get("rlteTatsCd")),
-        rlteTatsNm=strip_or_none(row.get("rlteTatsNm")),
-        rlteRegnCd=strip_or_none(row.get("rlteRegnCd")),
-        rlteRegnNm=strip_or_none(row.get("rlteRegnNm")),
-        rlteSignguCd=strip_or_none(row.get("rlteSignguCd")),
-        rlteSignguNm=strip_or_none(row.get("rlteSignguNm")),
-        rlteCtgryLclsNm=strip_or_none(row.get("rlteCtgryLclsNm")),
-        rlteCtgryMclsNm=strip_or_none(row.get("rlteCtgryMclsNm")),
-        rlteCtgrySclsNm=strip_or_none(row.get("rlteCtgrySclsNm")),
-        rlteRank=strip_or_none(row.get("rlteRank")),
-        raw=row,
+_RELATED_TOUR = RowSchema({
+    name: (name,)
+    for name in (
+        "baseYm", "tAtsCd", "tAtsNm", "areaCd", "areaNm", "signguCd", "signguNm",
+        "rlteTatsCd", "rlteTatsNm", "rlteRegnCd", "rlteRegnNm", "rlteSignguCd", "rlteSignguNm",
+        "rlteCtgryLclsNm", "rlteCtgryMclsNm", "rlteCtgrySclsNm", "rlteRank",
     )
+})
+
+#: areaBasedList1은 2026-12-02 표본으로 검증했다. searchKeyword1은 같은 모양으로 문서화됐지만
+#: 표본을 뜨지 않아 미검증이다(`_drift.py`의 승격 절차).
+_RELATED_TOUR_BY_OPERATION = {
+    "areaBasedList1": _RELATED_TOUR,
+    "searchKeyword1": _RELATED_TOUR.as_unverified(),
+}
+
+
+def _related_tour_item(row: Mapping[str, Any]) -> RelatedTourItem:
+    """모델 필드 이름이 원천 키와 같다(`_RELATED_TOUR` 표)."""
+    values = {name: strip_or_none(_RELATED_TOUR.first(row, name)) for name in _RELATED_TOUR.fields}
+    return RelatedTourItem(**values, raw=row)

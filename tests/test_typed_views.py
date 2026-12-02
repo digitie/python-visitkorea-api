@@ -11,9 +11,11 @@ from visitkorea import (
     MedicalTourItem,
     TourApiHubClient,
 )
+from visitkorea._service_views import SERVICE_ROW_SCHEMAS
 from visitkorea.exceptions import TourApiRequestError
 
 from .conftest import FakeAsyncSession, FakeResponse, FakeSession, tour_payload
+from .drift_rows import DURUNUBI_COURSE, GOCAMPING, complete
 
 
 async def test_typed_service_view_parses_known_services():
@@ -21,7 +23,7 @@ async def test_typed_service_view_parses_known_services():
         [
             FakeResponse(
                 tour_payload(
-                    {
+                    complete({}, GOCAMPING) | {
                         "contentId": "100",
                         "facltNm": "숲속야영장",
                         "doNm": "강원특별자치도",
@@ -32,8 +34,14 @@ async def test_typed_service_view_parses_known_services():
                     }
                 )
             ),
-            FakeResponse(tour_payload({"baseYmd": "20260501", "touNum": "1234", "areaNm": "서울"})),
-            FakeResponse(tour_payload({"contentid": "9", "title": "의료기관", "mapx": "127.0"})),
+            FakeResponse(tour_payload(complete(
+                {"baseYmd": "20260501", "touNum": "1234", "areaNm": "서울"},
+                SERVICE_ROW_SCHEMAS["datalab"]["metcoRegnVisitrDDList"],
+            ))),
+            FakeResponse(tour_payload(complete(
+                {"contentid": "9", "title": "의료기관", "mapx": "127.0"},
+                SERVICE_ROW_SCHEMAS["medical"]["areaBasedList"],
+            ))),
         ]
     )
     hub = TourApiHubClient("KEY", session=session)
@@ -63,8 +71,8 @@ async def test_typed_service_view_iter_pages_and_unregistered_service():
             FakeResponse(
                 tour_payload(
                     [
-                        {"crsIdx": "1", "crsKorNm": "둘레길A"},
-                        {"crsIdx": "2", "crsKorNm": "둘레길B"},
+                        complete({"crsIdx": "1", "crsKorNm": "둘레길A"}, DURUNUBI_COURSE),
+                        complete({"crsIdx": "2", "crsKorNm": "둘레길B"}, DURUNUBI_COURSE),
                     ],
                     page_no=1,
                     num_of_rows=2,
@@ -73,7 +81,7 @@ async def test_typed_service_view_iter_pages_and_unregistered_service():
             ),
             FakeResponse(
                 tour_payload(
-                    {"crsIdx": "3", "crsKorNm": "둘레길C"},
+                    complete({"crsIdx": "3", "crsKorNm": "둘레길C"}, DURUNUBI_COURSE),
                     page_no=2,
                     num_of_rows=2,
                     total_count=3,
@@ -95,7 +103,8 @@ async def test_typed_service_view_iter_pages_and_unregistered_service():
 
 
 async def test_typed_service_view_generic_call_stays_raw():
-    session = FakeSession([FakeResponse(tour_payload({"contentId": "1", "facltNm": "캠핑"}))])
+    row = complete({"contentId": "1", "facltNm": "캠핑"}, GOCAMPING)
+    session = FakeSession([FakeResponse(tour_payload(row))])
     hub = TourApiHubClient("KEY", session=session)
 
     page = await hub.gocamping.based_list(facltNm="숲")
@@ -108,10 +117,12 @@ def test_async_typed_service_view():
     async def run() -> None:
         session = FakeAsyncSession(
             [
-                FakeResponse(tour_payload({"contentId": "1", "facltNm": "캠핑장"})),
+                FakeResponse(
+                    tour_payload(complete({"contentId": "1", "facltNm": "캠핑장"}, GOCAMPING))
+                ),
                 FakeResponse(
                     tour_payload(
-                        [{"contentId": "2", "facltNm": "A"}],
+                        [complete({"contentId": "2", "facltNm": "A"}, GOCAMPING)],
                         page_no=1,
                         num_of_rows=1,
                         total_count=1,

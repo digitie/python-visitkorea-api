@@ -1,0 +1,39 @@
+{
+ "items": {
+  "item": [
+   {
+    "areaCode": "11",
+    "areaNm": "서울특별시",
+    "daywkDivCd": "7",
+    "daywkDivNm": "일요일",
+    "touDivCd": "1",
+    "touDivNm": "현지인(a)",
+    "touNum": "4258338.0",
+    "baseYmd": "20261101"
+   },
+   {
+    "areaCode": "11",
+    "areaNm": "서울특별시",
+    "daywkDivCd": "7",
+    "daywkDivNm": "일요일",
+    "touDivCd": "2",
+    "touDivNm": "외지인(b)",
+    "touNum": "1520781.5",
+    "baseYmd": "20261101"
+   },
+   {
+    "areaCode": "11",
+    "areaNm": "서울특별시",
+    "daywkDivCd": "7",
+    "daywkDivNm": "일요일",
+    "touDivCd": "3",
+    "touDivNm": "외국인(c)",
+    "touNum": "194909.90999999997",
+    "baseYmd": "20261101"
+   }
+  ]
+ },
+ "numOfRows": 3,
+ "pageNo": 1,
+ "totalCount": 48
+}

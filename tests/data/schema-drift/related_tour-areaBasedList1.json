@@ -1,0 +1,66 @@
+{
+ "items": {
+  "item": [
+   {
+    "baseYm": "202610",
+    "tAtsCd": "d123f0a5568bc89d8d3ba07dec2aed8f",
+    "tAtsNm": "가회민화박물관",
+    "areaCd": "11",
+    "areaNm": "서울특별시",
+    "signguCd": "11110",
+    "signguNm": "종로구",
+    "rlteTatsCd": "11f8b3b1bf78d9c8936758e525e3ed39",
+    "rlteTatsNm": "서울역",
+    "rlteRegnCd": "11",
+    "rlteRegnNm": "서울특별시",
+    "rlteSignguCd": "11170",
+    "rlteSignguNm": "용산구",
+    "rlteCtgryLclsNm": "관광지",
+    "rlteCtgryMclsNm": "기타관광",
+    "rlteCtgrySclsNm": "교통시설",
+    "rlteRank": "1"
+   },
+   {
+    "baseYm": "202610",
+    "tAtsCd": "38e0570dcddce886edb3780abbc62e2e",
+    "tAtsNm": "경교장",
+    "areaCd": "11",
+    "areaNm": "서울특별시",
+    "signguCd": "11110",
+    "signguNm": "종로구",
+    "rlteTatsCd": "8fc3bf77eb13f6422ee663f1dba3810e",
+    "rlteTatsNm": "만복기사식당/[한식]",
+    "rlteRegnCd": "11",
+    "rlteRegnNm": "서울특별시",
+    "rlteSignguCd": "11440",
+    "rlteSignguNm": "마포구",
+    "rlteCtgryLclsNm": "음식",
+    "rlteCtgryMclsNm": "음식",
+    "rlteCtgrySclsNm": "한식",
+    "rlteRank": "1"
+   },
+   {
+    "baseYm": "202610",
+    "tAtsCd": "38e0570dcddce886edb3780abbc62e2e",
+    "tAtsNm": "경교장",
+    "areaCd": "11",
+    "areaNm": "서울특별시",
+    "signguCd": "11110",
+    "signguNm": "종로구",
+    "rlteTatsCd": "b9c5328de112bdd510c2904ce4843a13",
+    "rlteTatsNm": "숭례문",
+    "rlteRegnCd": "11",
+    "rlteRegnNm": "서울특별시",
+    "rlteSignguCd": "11140",
+    "rlteSignguNm": "중구",
+    "rlteCtgryLclsNm": "관광지",
+    "rlteCtgryMclsNm": "역사관광",
+    "rlteCtgrySclsNm": "역사유적지",
+    "rlteRank": "2"
+   }
+  ]
+ },
+ "numOfRows": 3,
+ "pageNo": 1,
+ "totalCount": 1567
+}

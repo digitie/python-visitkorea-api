@@ -1,0 +1,36 @@
+{
+ "items": {
+  "item": [
+   {
+    "lclsSystm1Cd": "AC",
+    "lclsSystm1Nm": "숙박",
+    "lclsSystm2Cd": "AC01",
+    "lclsSystm2Nm": "호텔",
+    "lclsSystm3Cd": "AC010100",
+    "lclsSystm3Nm": "호텔",
+    "rnum": 1
+   },
+   {
+    "lclsSystm1Cd": "AC",
+    "lclsSystm1Nm": "숙박",
+    "lclsSystm2Cd": "AC02",
+    "lclsSystm2Nm": "콘도미니엄",
+    "lclsSystm3Cd": "AC020100",
+    "lclsSystm3Nm": "콘도",
+    "rnum": 2
+   },
+   {
+    "lclsSystm1Cd": "AC",
+    "lclsSystm1Nm": "숙박",
+    "lclsSystm2Cd": "AC02",
+    "lclsSystm2Nm": "콘도미니엄",
+    "lclsSystm3Cd": "AC020200",
+    "lclsSystm3Nm": "레지던스",
+    "rnum": 3
+   }
+  ]
+ },
+ "numOfRows": 3,
+ "pageNo": 1,
+ "totalCount": 246
+}

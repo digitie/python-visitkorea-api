@@ -1,0 +1,27 @@
+{
+ "items": {
+  "item": [
+   {
+    "contentid": "2770347",
+    "contenttypeid": "28",
+    "openperiod": "",
+    "reservation": "",
+    "infocenterleports": "1588-7245",
+    "scaleleports": "",
+    "accomcountleports": "",
+    "restdateleports": "연중무휴",
+    "usetimeleports": "09:00~22:00",
+    "usefeeleports": "",
+    "expagerangeleports": "",
+    "parkingleports": "",
+    "parkingfeeleports": "",
+    "chkbabycarriageleports": "",
+    "chkpetleports": "",
+    "chkcreditcardleports": ""
+   }
+  ]
+ },
+ "numOfRows": 1,
+ "pageNo": 1,
+ "totalCount": 1
+}

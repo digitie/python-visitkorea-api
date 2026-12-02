@@ -1,0 +1,24 @@
+{
+ "items": {
+  "item": [
+   {
+    "code": "AC",
+    "name": "숙박",
+    "rnum": 1
+   },
+   {
+    "code": "C01",
+    "name": "추천코스",
+    "rnum": 2
+   },
+   {
+    "code": "EV",
+    "name": "축제/공연/행사",
+    "rnum": 3
+   }
+  ]
+ },
+ "numOfRows": 3,
+ "pageNo": 1,
+ "totalCount": 10
+}

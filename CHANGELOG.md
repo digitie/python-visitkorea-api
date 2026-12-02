@@ -12,11 +12,43 @@
 
 ### 추가
 
+- **원천 형식 변경 감지**: typed 응답 행이 1개 이상인데, 모델이 원천에서 읽는 필드의 알려진 키가 **모든 행에서
+  하나도 없으면** `TourApiSchemaDriftError`(`TourApiParseError` 하위, `result_code="SCHEMA_DRIFT"`)를 낸다.
+  키가 있고 값이 빈 것·희소 필드·0행은 정상이고, 새 키는 실패 사유가 아니라 메시지(`unknown_keys`)에만 실린다.
+  파서마다 "모델 필드 → 원천 키" 표(`RowSchema`)를 두고 파서와 검사가 같은 표를 쓴다.
+  `KrTourApiClient`/`TourApiHubClient(schema_drift="raise"|"warn")`, 기본 `"raise"`. 원문 `call()`은 검사하지 않는다.
+  2026-12-02 실응답 표본(`tests/data/schema-drift/`)으로 현재 표가 원천 키와 맞는지 오프라인 검사한다.
+- 형식 변경 오류는 `retryable=False`다(결정적 오류 — 재시도하지 않는다).
+- **미검증 표**: 실응답 표본을 뜨지 못한 표·오퍼레이션은 미검증(`RowSchema.verified=False`)이다 — `detailPetTour2`
+  (2026-12-02 0행), 웰니스 전부(키 미등록 403, 의료관광 표 복사), 표본을 뜨지 않은 같은 모양 오퍼레이션(고캠핑
+  location/search/sync, 관광사진 검색, Odii 나머지 6종, 의료 위치·동기화, 연관관광지 `searchKeyword1`). 미검증
+  필드만 사라지면 모드와 무관하게 경고만 내고, 검증 필드와 함께 사라지면 메시지에 `[미검증]`, 예외의
+  `unverified_fields`에 실린다. 승격 절차는 `src/visitkorea/_drift.py` 머리말.
+- 모든 형식 변경을 logger `visitkorea`에 매번 WARNING으로 남긴다(키 이름만). `warnings` 기본 필터는 같은 위치
+  반복을 한 번만 보이기 때문이다.
+- **envelope 검사**: 양수 `totalCount`인데 선언 범위 안의 페이지(`(pageNo-1)*numOfRows < totalCount`)가 비었으면 —
+  `items`가 없거나 `""`·`[]`·`{"item": ""}`로 와도 — 빈 페이지 대신 `TourApiSchemaDriftError`다(원문 `call()` 포함,
+  모드와 무관). 마지막 페이지 너머의 빈 페이지만 정상 빈 결과다.
+- **소개(detailIntro2) 타입별 표**: kor-travel-map이 원문 행에서 읽는 소개 키(이용시간·휴무·주차·주차요금·이용요금·
+  할인·예약·문의·반려동물)를 관광지(12)·문화시설(14)·레포츠(28)별로 검사한다(2026-12-02 실응답 대조). 다른 타입은
+  공통 키만 본다.
+- `schema_drift=` 값이 틀리면 `TourApiRequestError`(`failure_kind="request"`)다.
+- Odii: 이야기 행과 테마 행의 표를 나눴다 — 이야기 제목(`audioTitle`)이 비어도 소속 관광지 `title`을 가져오지 않는다.
+- 반려동물(`detailPetTour2`, 미검증): 구비 시설을 옛 KorPetTourService 이름 `relaPosesFclty`로도 읽는다.
+
 - 두루누비 코스 GPX(`gpxpath`)를 받아 파싱하는 `fetch_durunubi_gpx`/`parse_durunubi_gpx`와 frozen 모델 `DurunubiGpxTrack`·`DurunubiGpxPoint`를 추가했습니다. https·허용 호스트(`durunubi.kr`)만, redirect 거부, 크기 상한, DOCTYPE/ENTITY 거부.
 - 관광사진(`photo_gallery`) typed 행 `PhotoGalleryItem`을 등록했습니다(`galContentId`는 갤러리 자체 id — 장소 `contentid`와 잇는 필드가 응답에 없음).
 
 ### 수정
 
+- **의료관광 typed 행이 거의 전부 None이던 문제**: `MedicalTourItem`이 KorService2 이름(`contentid`·`addr1`·
+  `addr2`·`firstimage`·`mapx`·`mapy`)만 읽었는데 `MdclTursmService` 실응답(2026-12-02)은 `contentId`·`baseAddr`·
+  `detailAddr`·`orgImage`·`mapX`·`mapY`를 준다. 새 이름을 읽는다(옛 이름도 유지). 응답에 콘텐츠 타입 키가 없어
+  `content_type_id`는 늘 None이다. 웰니스(`WellnessTursmService`)도 같은 표를 쓴다(키 미등록으로 실응답 미검증).
+  참고: 의료관광 목록은 `langDivCd=KOR`을 보내도 영문(`langDivCd=ENG`) 행을 준다 — `ENG`와 같은 273건, `JPN`은
+  일본어 269건. 라이브러리는 파라미터를 그대로 보낸다(원천 동작, 2026-12-02 실측). 국문 데이터가 없는 것으로 보인다.
+- **Odii typed 행**: 이야기 음성 `audioUrl`(→ `mp3_path`), 관광지 id `tid`(→ `theme_id`), 테마 행 이름 `title`
+  (→ `title`)을 읽는다. 지금까지 셋 다 늘 None이었다. `theme_name`(`themaName`)은 현행 응답에 없어 늘 None이다.
 - `DurunubiCourseItem.required_time`이 매뉴얼·실응답 필드 `crsTotlRqrmHour`(분)를 읽도록 고쳤습니다(종전 `crsTotlRti`는 응답에 없어 늘 None — 2026-11-29 실호출 확인). `cycle`·`tour_info`·`traveler_info`·`brd_div`·`created_time`·`modified_time`을 더했습니다.
 - `detail_images()`(`detailImage2`)가 TourAPI 4.0 v2에서 제거된 `subImageYN`을 보내 게이트웨이가
   HTTP 200 + `{"resultCode":"10","resultMsg":"INVALID_REQUEST_PARAMETER_ERROR(subImageYN)"}`로 모든

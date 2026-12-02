@@ -1,0 +1,66 @@
+{
+ "items": {
+  "item": [
+   {
+    "baseAddr": "39 Seochojungang-ro, Seocho-gu, Seoul",
+    "detailAddr": "",
+    "zipCd": "06654",
+    "contentId": "3364714",
+    "regDt": "20240910201845",
+    "orgImage": "",
+    "thumbImage": "",
+    "cpyrhtDivCd": "",
+    "mapX": "127.0157254829",
+    "mapY": "37.4853310133",
+    "mlevel": "6",
+    "mdfcnDt": "20260102160306",
+    "tel": "",
+    "title": "21 Century Hospital (서울21세기병원)",
+    "lDongRegnCd": "11",
+    "lDongSignguCd": "650",
+    "langDivCd": "ENG"
+   },
+   {
+    "baseAddr": "126 Seochojungang-ro, Seocho-gu, Seoul",
+    "detailAddr": "",
+    "zipCd": "06634",
+    "contentId": "3451988",
+    "regDt": "20241219112720",
+    "orgImage": "",
+    "thumbImage": "",
+    "cpyrhtDivCd": "",
+    "mapX": "127.0141309657",
+    "mapY": "37.4930439782",
+    "mlevel": "6",
+    "mdfcnDt": "20251126105220",
+    "tel": "",
+    "title": "365mc (365엠씨(mc)병원)",
+    "lDongRegnCd": "11",
+    "lDongSignguCd": "650",
+    "langDivCd": "ENG"
+   },
+   {
+    "baseAddr": "372 Gyeongin-ro, Michuhol-gu, Incheon",
+    "detailAddr": "",
+    "zipCd": "22148",
+    "contentId": "3366125",
+    "regDt": "20240911181521",
+    "orgImage": "",
+    "thumbImage": "",
+    "cpyrhtDivCd": "",
+    "mapX": "126.6812650460",
+    "mapY": "37.4582365393",
+    "mlevel": "6",
+    "mdfcnDt": "20251023143000",
+    "tel": "",
+    "title": "Ain Hospital (의료법인 아인의료재단 아인병원)",
+    "lDongRegnCd": "28",
+    "lDongSignguCd": "177",
+    "langDivCd": "ENG"
+   }
+  ]
+ },
+ "numOfRows": 3,
+ "pageNo": 1,
+ "totalCount": 81
+}

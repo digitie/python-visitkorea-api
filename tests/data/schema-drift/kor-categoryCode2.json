@@ -1,0 +1,24 @@
+{
+ "items": {
+  "item": [
+   {
+    "code": "A01",
+    "name": "자연",
+    "rnum": 1
+   },
+   {
+    "code": "A02",
+    "name": "인문(문화/예술/역사)",
+    "rnum": 2
+   },
+   {
+    "code": "A03",
+    "name": "레포츠",
+    "rnum": 3
+   }
+  ]
+ },
+ "numOfRows": 3,
+ "pageNo": 1,
+ "totalCount": 7
+}

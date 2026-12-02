@@ -42,6 +42,8 @@ from .exceptions import (
     TourApiParseError,
     TourApiRateLimitError,
     TourApiRequestError,
+    TourApiSchemaDriftError,
+    TourApiSchemaDriftWarning,
     TourApiServerError,
 )
 from .hub import RelatedTourServiceClient, TourApiHubClient, TourApiServiceClient
@@ -163,6 +165,8 @@ __all__ = [
     "TourApiParseError",
     "TourApiRateLimitError",
     "TourApiRequestError",
+    "TourApiSchemaDriftError",
+    "TourApiSchemaDriftWarning",
     "TourApiServerError",
     "TourApiServiceClient",
     "TourDetail",

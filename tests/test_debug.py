@@ -12,6 +12,7 @@ from visitkorea.exceptions import TourApiAuthError, TourApiRequestError
 from visitkorea.models import Page, TourApiCallContext
 
 from .conftest import FakeResponse, FakeSession, tour_payload
+from .drift_rows import GOCAMPING, complete
 
 
 def test_jsonable_converts_pydantic_dates_and_nested_structures():
@@ -213,7 +214,11 @@ async def test_debug_fetch_rejects_non_json_response_type():
 
 async def test_debug_fetch_use_typed_parses_registered_service_model():
     session = FakeSession(
-        [FakeResponse(tour_payload({"contentId": "1", "facltNm": "숲속 캠핑장"}))]
+        [
+            FakeResponse(
+                tour_payload(complete({"contentId": "1", "facltNm": "숲속 캠핑장"}, GOCAMPING))
+            )
+        ]
     )
     hub = TourApiHubClient("KEY", session=session)
 

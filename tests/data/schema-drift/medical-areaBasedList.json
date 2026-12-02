@@ -1,0 +1,66 @@
+{
+ "items": {
+  "item": [
+   {
+    "baseAddr": "(12th Floor, Cheongho Building), 483 Gangnam-daero, Seocho-gu, Seoul",
+    "detailAddr": "",
+    "zipCd": "06541",
+    "contentId": "3365278",
+    "regDt": "20240911141750",
+    "orgImage": "",
+    "thumbImage": "",
+    "cpyrhtDivCd": "",
+    "mapX": "127.0236686375",
+    "mapY": "37.5053871607",
+    "mlevel": "6",
+    "mdfcnDt": "20251023143000",
+    "tel": "",
+    "title": "1stbutton Rhinoplasty clinic (첫단추의원)",
+    "lDongRegnCd": "11",
+    "lDongSignguCd": "650",
+    "langDivCd": "ENG"
+   },
+   {
+    "baseAddr": "39 Seochojungang-ro, Seocho-gu, Seoul",
+    "detailAddr": "",
+    "zipCd": "06654",
+    "contentId": "3364714",
+    "regDt": "20240910201845",
+    "orgImage": "",
+    "thumbImage": "",
+    "cpyrhtDivCd": "",
+    "mapX": "127.0157254829",
+    "mapY": "37.4853310133",
+    "mlevel": "6",
+    "mdfcnDt": "20260102160306",
+    "tel": "",
+    "title": "21 Century Hospital (서울21세기병원)",
+    "lDongRegnCd": "11",
+    "lDongSignguCd": "650",
+    "langDivCd": "ENG"
+   },
+   {
+    "baseAddr": "126 Seochojungang-ro, Seocho-gu, Seoul",
+    "detailAddr": "",
+    "zipCd": "06634",
+    "contentId": "3451988",
+    "regDt": "20241219112720",
+    "orgImage": "",
+    "thumbImage": "",
+    "cpyrhtDivCd": "",
+    "mapX": "127.0141309657",
+    "mapY": "37.4930439782",
+    "mlevel": "6",
+    "mdfcnDt": "20251126105220",
+    "tel": "",
+    "title": "365mc (365엠씨(mc)병원)",
+    "lDongRegnCd": "11",
+    "lDongSignguCd": "650",
+    "langDivCd": "ENG"
+   }
+  ]
+ },
+ "numOfRows": 3,
+ "pageNo": 1,
+ "totalCount": 273
+}

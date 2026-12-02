@@ -3,6 +3,7 @@ from __future__ import annotations
 from visitkorea import clean_tourapi_html, copyright_display_info
 
 from .conftest import FakeResponse, tour_payload
+from .drift_rows import TOUR_DETAIL, complete
 
 
 def test_copyright_display_info_preserves_known_and_unknown_codes() -> None:
@@ -60,7 +61,7 @@ async def test_display_helpers_are_opt_in_and_keep_raw_fields(fake_client_factor
         "infotext": "<div>Stop&nbsp;1<br>Stop 2</div>",
     }
     client, _session = fake_client_factory(
-        FakeResponse(tour_payload(detail_row)),
+        FakeResponse(tour_payload(complete(detail_row, TOUR_DETAIL))),
         FakeResponse(tour_payload(repeat_row)),
     )
 

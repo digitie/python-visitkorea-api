@@ -16,6 +16,7 @@ from visitkorea._http import DEFAULT_USER_AGENT, build_session
 from visitkorea.exceptions import TourApiRequestError
 
 from .conftest import FakeAsyncSession, FakeResponse, tour_payload
+from .drift_rows import IMAGE_INFO, INTRO_12, complete
 from .test_client import sample_tour_item
 from .test_hub import sample_related_tour_item
 
@@ -56,7 +57,10 @@ def test_async_typed_client_iter_pages(fake_async_client_factory):
         client, session = fake_async_client_factory(
             FakeResponse(
                 tour_payload(
-                    [{"code": "1", "name": "서울"}, {"code": "2", "name": "인천"}],
+                    [
+                        {"code": "1", "name": "서울", "rnum": "1"},
+                        {"code": "2", "name": "인천", "rnum": "1"},
+                    ],
                     page_no=1,
                     num_of_rows=2,
                     total_count=3,
@@ -64,7 +68,7 @@ def test_async_typed_client_iter_pages(fake_async_client_factory):
             ),
             FakeResponse(
                 tour_payload(
-                    {"code": "3", "name": "대전"},
+                    {"code": "3", "name": "대전", "rnum": "1"},
                     page_no=2,
                     num_of_rows=2,
                     total_count=3,
@@ -125,15 +129,24 @@ def test_async_typed_client_endpoint_parity():
                 FakeResponse(tour_payload(row)),
                 FakeResponse(tour_payload(row)),
                 FakeResponse(tour_payload(row | {"homepage": "<a>홈</a>", "overview": "설명"})),
-                FakeResponse(tour_payload({"contentid": "1", "contenttypeid": "12"})),
+                FakeResponse(
+                    tour_payload(complete({"contentid": "1", "contenttypeid": "12"}, INTRO_12))
+                ),
                 FakeResponse(tour_payload({"contentid": "1", "contenttypeid": "25"})),
                 FakeResponse(
-                    tour_payload({"contentid": "1", "originimgurl": "https://e.test/a.jpg"})
+                    tour_payload(
+                        complete({"contentid": "1", "originimgurl": "https://e.test/a.jpg"},
+                                 IMAGE_INFO)
+                    )
                 ),
                 FakeResponse(tour_payload(row | {"showFlag": "1"})),
-                FakeResponse(tour_payload({"code": "A", "name": "분류"})),
-                FakeResponse(tour_payload({"lDongRegnCd": "11", "lDongRegnNm": "서울특별시"})),
-                FakeResponse(tour_payload({"lclsSystm1Cd": "HS", "lclsSystm1Nm": "역사관광"})),
+                FakeResponse(tour_payload({"code": "A", "name": "분류", "rnum": "1"})),
+                FakeResponse(
+                    tour_payload({"lDongRegnCd": "11", "lDongRegnNm": "서울특별시", "rnum": "1"})
+                ),
+                FakeResponse(
+                    tour_payload({"lclsSystm1Cd": "HS", "lclsSystm1Nm": "역사관광", "rnum": "1"})
+                ),
                 FakeResponse(tour_payload({"custom": "value"})),
             ]
         )
@@ -205,7 +218,10 @@ def test_async_hub_catalog_dynamic_iterators_and_errors():
                 ),
                 FakeResponse(
                     tour_payload(
-                        [{"code": "1", "name": "서울"}, {"code": "2", "name": "인천"}],
+                        [
+                            {"code": "1", "name": "서울", "rnum": "1"},
+                            {"code": "2", "name": "인천", "rnum": "1"},
+                        ],
                         page_no=1,
                         num_of_rows=2,
                         total_count=3,
@@ -213,7 +229,7 @@ def test_async_hub_catalog_dynamic_iterators_and_errors():
                 ),
                 FakeResponse(
                     tour_payload(
-                        {"code": "3", "name": "대전"},
+                        {"code": "3", "name": "대전", "rnum": "1"},
                         page_no=2,
                         num_of_rows=2,
                         total_count=3,

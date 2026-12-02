@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from ._convert import strip_or_none, to_float_or_none
+from ._drift import RowSchema, check_schema_drift
 from ._pagination import iter_paginated_pages
 from ._redact import credential_values, redact_exception, redact_result
 from .exceptions import TourApiError, TourApiParseError, TourApiRequestError
@@ -27,118 +28,238 @@ ItemParser = Callable[[Mapping[str, Any]], TourApiModel]
 _T = TypeVar("_T", bound=TourApiModel)
 
 
+# --- 원천 키 표 -------------------------------------------------------------------
+# 서비스마다 "모델 필드 → 원천 키(alias)" 표를 두고 파서와 형식 변경 검사(`_drift.py`)가 같이 쓴다.
+# 2026-12-02 실응답으로 대조했다(`tests/data/schema-drift/`).
+
+_GOCAMPING = RowSchema({
+    "content_id": ("contentId",),
+    "facility_name": ("facltNm",),
+    "line_intro": ("intro", "lineIntro"),
+    "induty": ("induty",),
+    "do_name": ("doNm",),
+    "sigungu_name": ("sigunguNm",),
+    "addr1": ("addr1",),
+    "addr2": ("addr2",),
+    "tel": ("tel",),
+    "homepage": ("homepage",),
+    "first_image_url": ("firstImageUrl",),
+    "map_x": ("mapX",),
+    "map_y": ("mapY",),
+})
+
+_DURUNUBI_COURSE = RowSchema({
+    "route_idx": ("routeIdx",),
+    "course_idx": ("crsIdx",),
+    "name": ("crsKorNm",),
+    "distance": ("crsDstnc",),
+    # 매뉴얼·실응답 필드는 `crsTotlRqrmHour`(분)다. `crsTotlRti`는 옛 이름 fallback.
+    "required_time": ("crsTotlRqrmHour", "crsTotlRti"),
+    "level": ("crsLevel",),
+    "summary": ("crsSummary",),
+    "contents": ("crsContents",),
+    "sigun": ("sigun",),
+    "gpx_path": ("gpxpath",),
+    "cycle": ("crsCycle",),
+    "tour_info": ("crsTourInfo",),
+    "traveler_info": ("travelerinfo",),
+    "brd_div": ("brdDiv",),
+    "created_time": ("createdtime",),
+    "modified_time": ("modifiedtime",),
+})
+
+_PHOTO_GALLERY = RowSchema({
+    "gallery_content_id": ("galContentId",),
+    "title": ("galTitle",),
+    "web_image_url": ("galWebImageUrl",),
+    "photography_month": ("galPhotographyMonth",),
+    "photography_location": ("galPhotographyLocation",),
+    "photographer": ("galPhotographer",),
+    "search_keyword": ("galSearchKeyword",),
+    "created_time": ("galCreatedtime",),
+    "modified_time": ("galModifiedtime",),
+})
+
+_DATALAB_FIELDS: dict[str, tuple[str, ...]] = {
+    "base_ymd": ("baseYmd",),
+    "daywk_name": ("daywkDivNm",),
+    "area_code": ("areaCode",),
+    "area_name": ("areaNm",),
+    "signgu_code": ("signguCode",),
+    "signgu_name": ("signguNm",),
+    "tour_division_name": ("touDivNm",),
+    "visitor_count": ("touNum",),
+}
+_DATALAB = RowSchema(_DATALAB_FIELDS)
+
+#: Odii는 테마(관광지) 행과 이야기 행의 모양이 다르다. `tid`는 두 행 모두의 관광지 id다.
+#: 2026-12-02 실응답: 이야기 음성은 `audioUrl`, 테마 이름은 테마 행의 `title`이다.
+_ODII_FIELDS: dict[str, tuple[str, ...]] = {
+    "story_id": ("stid", "stId"),
+    # 이야기 행의 `title`은 소속 관광지 이름이다 — 이야기 제목(`audioTitle`)이 비었을 때 그것을
+    # 대신 쓰지 않도록 행 종류별 표를 나눈다(`_ODII_STORY`/`_ODII_THEME`).
+    "title": ("stTitle", "audioTitle"),
+    "theme_id": ("themaId", "tid"),
+    "theme_name": ("themaName",),
+    "mp3_path": ("mp3path", "audioPath", "audioUrl"),
+    "script": ("scriptDetail", "script"),
+    "image_path": ("imgPath", "imageUrl"),
+    "map_x": ("mapX",),
+    "map_y": ("mapY",),
+}
+_ODII_STORY = RowSchema(_ODII_FIELDS)
+_ODII_THEME = RowSchema({**_ODII_FIELDS, "title": ("title", "themaName")})
+
+
+def _is_odii_story(row: Mapping[str, Any]) -> bool:
+    return any(key in row for key in ("stid", "stId", "audioTitle", "stTitle"))
+
+#: 의료·웰니스관광(2024 매뉴얼 계열)은 KorService2와 키 이름이 다르다(`contentId`, `baseAddr`,
+#: `detailAddr`, `orgImage`, `mapX`/`mapY`). 옛 KorService2 이름도 계속 읽는다.
+_MEDICAL_FIELDS: dict[str, tuple[str, ...]] = {
+    "content_id": ("contentid", "contentId"),
+    "content_type_id": ("contenttypeid",),
+    "title": ("title",),
+    "addr1": ("addr1", "baseAddr"),
+    "addr2": ("addr2", "detailAddr"),
+    "tel": ("tel",),
+    "first_image": ("firstimage", "orgImage"),
+    "map_x": ("mapx", "mapX"),
+    "map_y": ("mapy", "mapY"),
+}
+# 의료관광 목록 실응답(2026-12-02)에 콘텐츠 타입 키가 없다 — 늘 None.
+_MEDICAL = RowSchema(_MEDICAL_FIELDS, optional=frozenset({"content_type_id"}))
+# 미검증: 웰니스는 키 미등록(403)으로 실응답을 대조하지 못했다. 같은 매뉴얼 계열이라 의료관광과
+# 같은 표를 쓰되 미검증으로 둔다(사라져도 경고만).
+_WELLNESS = _MEDICAL.as_unverified()
+
+
+def _s(schema: RowSchema, row: Mapping[str, Any], name: str) -> str | None:
+    return strip_or_none(schema.first(row, name))
+
+
+def _f(schema: RowSchema, row: Mapping[str, Any], name: str) -> float | None:
+    return to_float_or_none(schema.first(row, name))
+
+
 def _gocamping_item(row: Mapping[str, Any]) -> GoCampingItem:
+    s = _GOCAMPING
     return GoCampingItem(
-        content_id=strip_or_none(row.get("contentId")),
-        facility_name=strip_or_none(row.get("facltNm")),
-        line_intro=strip_or_none(row.get("intro") or row.get("lineIntro")),
-        induty=strip_or_none(row.get("induty")),
-        do_name=strip_or_none(row.get("doNm")),
-        sigungu_name=strip_or_none(row.get("sigunguNm")),
-        addr1=strip_or_none(row.get("addr1")),
-        addr2=strip_or_none(row.get("addr2")),
-        tel=strip_or_none(row.get("tel")),
-        homepage=strip_or_none(row.get("homepage")),
-        first_image_url=strip_or_none(row.get("firstImageUrl")),
-        map_x=to_float_or_none(row.get("mapX")),
-        map_y=to_float_or_none(row.get("mapY")),
+        content_id=_s(s, row, "content_id"),
+        facility_name=_s(s, row, "facility_name"),
+        line_intro=_s(s, row, "line_intro"),
+        induty=_s(s, row, "induty"),
+        do_name=_s(s, row, "do_name"),
+        sigungu_name=_s(s, row, "sigungu_name"),
+        addr1=_s(s, row, "addr1"),
+        addr2=_s(s, row, "addr2"),
+        tel=_s(s, row, "tel"),
+        homepage=_s(s, row, "homepage"),
+        first_image_url=_s(s, row, "first_image_url"),
+        map_x=_f(s, row, "map_x"),
+        map_y=_f(s, row, "map_y"),
         raw=row,
     )
 
 
 def _durunubi_course_item(row: Mapping[str, Any]) -> DurunubiCourseItem:
+    s = _DURUNUBI_COURSE
     return DurunubiCourseItem(
-        route_idx=strip_or_none(row.get("routeIdx")),
-        course_idx=strip_or_none(row.get("crsIdx")),
-        name=strip_or_none(row.get("crsKorNm")),
-        distance=strip_or_none(row.get("crsDstnc")),
-        # 매뉴얼·실응답 필드는 `crsTotlRqrmHour`(분)다. `crsTotlRti`는 옛 이름 fallback.
-        required_time=strip_or_none(row.get("crsTotlRqrmHour") or row.get("crsTotlRti")),
-        level=strip_or_none(row.get("crsLevel")),
-        summary=strip_or_none(row.get("crsSummary")),
-        contents=strip_or_none(row.get("crsContents")),
-        sigun=strip_or_none(row.get("sigun")),
-        gpx_path=strip_or_none(row.get("gpxpath")),
-        cycle=strip_or_none(row.get("crsCycle")),
-        tour_info=strip_or_none(row.get("crsTourInfo")),
-        traveler_info=strip_or_none(row.get("travelerinfo")),
-        brd_div=strip_or_none(row.get("brdDiv")),
-        created_time=strip_or_none(row.get("createdtime")),
-        modified_time=strip_or_none(row.get("modifiedtime")),
+        route_idx=_s(s, row, "route_idx"),
+        course_idx=_s(s, row, "course_idx"),
+        name=_s(s, row, "name"),
+        distance=_s(s, row, "distance"),
+        required_time=_s(s, row, "required_time"),
+        level=_s(s, row, "level"),
+        summary=_s(s, row, "summary"),
+        contents=_s(s, row, "contents"),
+        sigun=_s(s, row, "sigun"),
+        gpx_path=_s(s, row, "gpx_path"),
+        cycle=_s(s, row, "cycle"),
+        tour_info=_s(s, row, "tour_info"),
+        traveler_info=_s(s, row, "traveler_info"),
+        brd_div=_s(s, row, "brd_div"),
+        created_time=_s(s, row, "created_time"),
+        modified_time=_s(s, row, "modified_time"),
         raw=row,
     )
 
 
 def _photo_gallery_item(row: Mapping[str, Any]) -> PhotoGalleryItem:
+    s = _PHOTO_GALLERY
     return PhotoGalleryItem(
-        gallery_content_id=strip_or_none(row.get("galContentId")),
-        title=strip_or_none(row.get("galTitle")),
-        web_image_url=strip_or_none(row.get("galWebImageUrl")),
-        photography_month=strip_or_none(row.get("galPhotographyMonth")),
-        photography_location=strip_or_none(row.get("galPhotographyLocation")),
-        photographer=strip_or_none(row.get("galPhotographer")),
-        search_keyword=strip_or_none(row.get("galSearchKeyword")),
-        created_time=strip_or_none(row.get("galCreatedtime")),
-        modified_time=strip_or_none(row.get("galModifiedtime")),
+        gallery_content_id=_s(s, row, "gallery_content_id"),
+        title=_s(s, row, "title"),
+        web_image_url=_s(s, row, "web_image_url"),
+        photography_month=_s(s, row, "photography_month"),
+        photography_location=_s(s, row, "photography_location"),
+        photographer=_s(s, row, "photographer"),
+        search_keyword=_s(s, row, "search_keyword"),
+        created_time=_s(s, row, "created_time"),
+        modified_time=_s(s, row, "modified_time"),
         raw=row,
     )
 
 
 def _datalab_visitor_item(row: Mapping[str, Any]) -> DataLabVisitorItem:
+    s = _DATALAB
     return DataLabVisitorItem(
-        base_ymd=strip_or_none(row.get("baseYmd")),
-        daywk_name=strip_or_none(row.get("daywkDivNm")),
-        area_code=strip_or_none(row.get("areaCode")),
-        area_name=strip_or_none(row.get("areaNm")),
-        signgu_code=strip_or_none(row.get("signguCode")),
-        signgu_name=strip_or_none(row.get("signguNm")),
-        tour_division_name=strip_or_none(row.get("touDivNm")),
-        visitor_count=strip_or_none(row.get("touNum")),
+        base_ymd=_s(s, row, "base_ymd"),
+        daywk_name=_s(s, row, "daywk_name"),
+        area_code=_s(s, row, "area_code"),
+        area_name=_s(s, row, "area_name"),
+        signgu_code=_s(s, row, "signgu_code"),
+        signgu_name=_s(s, row, "signgu_name"),
+        tour_division_name=_s(s, row, "tour_division_name"),
+        visitor_count=_s(s, row, "visitor_count"),
         raw=row,
     )
 
 
 def _odii_item(row: Mapping[str, Any]) -> OdiiItem:
+    s = _ODII_STORY if _is_odii_story(row) else _ODII_THEME
     return OdiiItem(
-        story_id=strip_or_none(row.get("stid") or row.get("stId")),
-        title=strip_or_none(row.get("stTitle") or row.get("audioTitle") or row.get("themaName")),
-        theme_id=strip_or_none(row.get("themaId")),
-        theme_name=strip_or_none(row.get("themaName")),
-        mp3_path=strip_or_none(row.get("mp3path") or row.get("audioPath")),
-        script=strip_or_none(row.get("scriptDetail") or row.get("script")),
-        image_path=strip_or_none(row.get("imgPath") or row.get("imageUrl")),
-        map_x=to_float_or_none(row.get("mapX")),
-        map_y=to_float_or_none(row.get("mapY")),
+        story_id=_s(s, row, "story_id"),
+        title=_s(s, row, "title"),
+        theme_id=_s(s, row, "theme_id"),
+        theme_name=_s(s, row, "theme_name"),
+        mp3_path=_s(s, row, "mp3_path"),
+        script=_s(s, row, "script"),
+        image_path=_s(s, row, "image_path"),
+        map_x=_f(s, row, "map_x"),
+        map_y=_f(s, row, "map_y"),
         raw=row,
     )
 
 
 def _medical_tour_item(row: Mapping[str, Any]) -> MedicalTourItem:
+    s = _MEDICAL
     return MedicalTourItem(
-        content_id=strip_or_none(row.get("contentid")),
-        content_type_id=strip_or_none(row.get("contenttypeid")),
-        title=strip_or_none(row.get("title")),
-        addr1=strip_or_none(row.get("addr1")),
-        addr2=strip_or_none(row.get("addr2")),
-        tel=strip_or_none(row.get("tel")),
-        first_image=strip_or_none(row.get("firstimage")),
-        map_x=to_float_or_none(row.get("mapx")),
-        map_y=to_float_or_none(row.get("mapy")),
+        content_id=_s(s, row, "content_id"),
+        content_type_id=_s(s, row, "content_type_id"),
+        title=_s(s, row, "title"),
+        addr1=_s(s, row, "addr1"),
+        addr2=_s(s, row, "addr2"),
+        tel=_s(s, row, "tel"),
+        first_image=_s(s, row, "first_image"),
+        map_x=_f(s, row, "map_x"),
+        map_y=_f(s, row, "map_y"),
         raw=row,
     )
 
 
 def _wellness_tour_item(row: Mapping[str, Any]) -> WellnessTourItem:
+    s = _WELLNESS
     return WellnessTourItem(
-        content_id=strip_or_none(row.get("contentid")),
-        content_type_id=strip_or_none(row.get("contenttypeid")),
-        title=strip_or_none(row.get("title")),
-        addr1=strip_or_none(row.get("addr1")),
-        addr2=strip_or_none(row.get("addr2")),
-        tel=strip_or_none(row.get("tel")),
-        first_image=strip_or_none(row.get("firstimage")),
-        map_x=to_float_or_none(row.get("mapx")),
-        map_y=to_float_or_none(row.get("mapy")),
+        content_id=_s(s, row, "content_id"),
+        content_type_id=_s(s, row, "content_type_id"),
+        title=_s(s, row, "title"),
+        addr1=_s(s, row, "addr1"),
+        addr2=_s(s, row, "addr2"),
+        tel=_s(s, row, "tel"),
+        first_image=_s(s, row, "first_image"),
+        map_x=_f(s, row, "map_x"),
+        map_y=_f(s, row, "map_y"),
         raw=row,
     )
 
@@ -152,6 +273,72 @@ SERVICE_ITEM_PARSERS: dict[str, ItemParser] = {
     "medical": _medical_tour_item,
     "wellness": _wellness_tour_item,
 }
+
+
+_ODII_THEME_OPS = (
+    "themeBasedList", "themeLocationBasedList", "themeSearchList", "themeBasedSyncList",
+)
+_ODII_STORY_OPS = (
+    "storyBasedList", "storyLocationBasedList", "storySearchList", "storyBasedSyncList",
+)
+_MEDICAL_LIST_OPS = ("areaBasedList", "locationBasedList", "searchKeyword")
+
+
+def _verified_if(sampled: bool, schema: RowSchema) -> RowSchema:
+    return schema if sampled else schema.as_unverified()
+
+
+#: typed view가 형식 변경을 검사하는 (서비스, 오퍼레이션). 행 모양이 서비스 모델과 다른 오퍼레이션
+#: (고캠핑 `imageList`, 두루누비 `routeList`, 상세·코드 오퍼레이션 등)은 검사하지 않는다.
+#: 2026-12-02에 표본을 뜬 오퍼레이션만 검증이다: 고캠핑 basedList, 두루누비 courseList, 관광사진
+#: galleryList1, DataLab 2종, Odii themeBasedList·storyBasedList, 의료 areaBasedList·searchKeyword.
+#: 같은 모양으로 문서화된 나머지는 `as_unverified()`로 둔다.
+SERVICE_ROW_SCHEMAS: dict[str, dict[str, RowSchema]] = {
+    "gocamping": {
+        "basedList": _GOCAMPING,
+        **dict.fromkeys(
+            ("locationBasedList", "searchList", "basedSyncList"), _GOCAMPING.as_unverified()
+        ),
+    },
+    "durunubi": {"courseList": _DURUNUBI_COURSE},
+    "photo_gallery": {
+        "galleryList1": _PHOTO_GALLERY,
+        "gallerySearchList1": _PHOTO_GALLERY.as_unverified(),
+    },
+    "datalab": {
+        # 광역 단위 목록에는 시군구가, 기초 단위 목록에는 광역이 없다(2026-12-02 실응답).
+        "metcoRegnVisitrDDList": _DATALAB.with_optional("signgu_code", "signgu_name"),
+        "locgoRegnVisitrDDList": _DATALAB.with_optional("area_code", "area_name"),
+    },
+    "odii": {
+        # 테마 행에는 이야기 id·음성·대본이 없다. 두 행 모두 `themaName`은 오지 않는다(테마 이름은
+        # 테마 행의 `title`).
+        **{
+            op: _verified_if(
+                op == "themeBasedList",
+                _ODII_THEME.with_optional("story_id", "mp3_path", "script", "theme_name"),
+            )
+            for op in _ODII_THEME_OPS
+        },
+        **{
+            op: _verified_if(
+                op == "storyBasedList", _ODII_STORY.with_optional("theme_name")
+            )
+            for op in _ODII_STORY_OPS
+        },
+    },
+    "medical": {
+        op: _verified_if(op in {"areaBasedList", "searchKeyword"}, _MEDICAL)
+        for op in (*_MEDICAL_LIST_OPS, "mdclTursmSyncList")
+    },
+    "wellness": dict.fromkeys((*_MEDICAL_LIST_OPS, "wellnessTursmSyncList"), _WELLNESS),
+}
+
+
+def row_schema_for(service_key: str, operation: str | None) -> RowSchema | None:
+    if operation is None:
+        return None
+    return SERVICE_ROW_SCHEMAS.get(service_key, {}).get(operation)
 
 
 def require_item_parser(service_key: str) -> ItemParser:
@@ -218,8 +405,15 @@ class TypedServiceView:
             page = await self._client._call(
                 operation, params=params, page_no=page_no, num_of_rows=num_of_rows, **kwargs
             )
+            typed = _retype_page(page, self._parser)
+            schema = row_schema_for(self._client.definition.key, page.context.endpoint)
+            if schema is not None:
+                check_schema_drift(
+                    page.items, schema, endpoint=page.context.endpoint,
+                    service_name=page.context.service_name, mode=self._client.schema_drift,
+                )
             return redact_result(
-                _retype_page(page, self._parser),
+                typed,
                 self._client._http.service_key,
                 *credential_values(params),
                 *credential_values(kwargs),

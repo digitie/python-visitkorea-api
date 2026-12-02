@@ -186,6 +186,9 @@ async def test_durunubi_course_reads_required_time_from_manual_field() -> None:
                         "createdtime": "20210409043400",
                         "modifiedtime": "20210409043525",
                         "gpxpath": URL,
+                        "crsSummary": "",
+                        "crsContents": "",
+                        "sigun": "",
                     }
                 )
             )

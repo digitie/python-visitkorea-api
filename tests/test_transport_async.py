@@ -13,13 +13,19 @@ from visitkorea import KrTourApiClient, TourApiHubClient, TourApiServiceClient
 from visitkorea._http import TourApiHttp
 from visitkorea.exceptions import TourApiError, TourApiParseError
 
+from .drift_rows import CODE_ITEM, GOCAMPING, RELATED_TOUR, TOUR_ITEM, complete
+
+#: 응답 모양을 보지 않는 전송 시험용 행.
+#: 코드·연관관광지 typed 호출이 모두 받으므로 두 표의 키를 채운다.
+MOCK_ROW = complete({"code": "11", "name": "mock"}, CODE_ITEM, RELATED_TOUR)
+
 
 def payload(rows=None, total=1):
     return {
         "response": {
             "header": {"resultCode": "0000", "resultMsg": "OK"},
             "body": {
-                "items": {"item": rows or [{"code": "11", "name": "mock"}]},
+                "items": {"item": rows or [MOCK_ROW]},
                 "totalCount": total,
                 "pageNo": 1,
                 "numOfRows": 10,
@@ -52,7 +58,10 @@ async def test_typed_numeric_parse_precedes_string_redaction():
 
     async def handler(request):
         return httpx.Response(
-            200, json=payload([{"contentid": "11", "mapx": "127.5", "mapy": "37.5"}])
+            200,
+            json=payload(
+                [complete({"contentid": "11", "mapx": "127.5", "mapy": "37.5"}, TOUR_ITEM)]
+            ),
         )
 
     async with (
@@ -370,7 +379,8 @@ async def test_kwargs_actual_key_is_removed_from_public_context(typed):
 
     async def handler(request):
         assert request.url.params["serviceKey"] == override
-        return httpx.Response(200, json=payload([{"contentId": "12", "facltNm": override}]))
+        row = complete({"contentId": "12", "facltNm": override}, GOCAMPING)
+        return httpx.Response(200, json=payload([row]))
 
     async with (
         httpx.AsyncClient(transport=httpx.MockTransport(handler)) as session,
@@ -419,7 +429,10 @@ async def test_hub_typed_numeric_parse_precedes_redaction():
 
     async def handler(request):
         return httpx.Response(
-            200, json=payload([{"contentId": "11", "mapX": "127.5", "mapY": "37.5"}])
+            200,
+            json=payload(
+                [complete({"contentId": "11", "mapX": "127.5", "mapY": "37.5"}, GOCAMPING)]
+            ),
         )
 
     async with (
@@ -439,7 +452,10 @@ async def test_typed_iterator_parses_numeric_and_preserves_pagination(repeat):
     async def handler(request):
         page_no = int(request.url.params["pageNo"])
         sent.append(page_no)
-        row = {"contentId": "11" if repeat else str(page_no), "mapX": "127.5", "mapY": "37.5"}
+        row = complete(
+            {"contentId": "11" if repeat else str(page_no), "mapX": "127.5", "mapY": "37.5"},
+            GOCAMPING,
+        )
         data = payload([row], total=3)
         data["response"]["body"].update({"pageNo": 1 if repeat else page_no, "numOfRows": 1})
         return httpx.Response(200, json=data)
@@ -480,7 +496,10 @@ async def test_debug_numeric_success_and_concurrent_failure_are_isolated():
         if request.url.params["facltNm"] == "beta":
             return httpx.Response(403, text=override)
         return httpx.Response(
-            200, json=payload([{"contentId": "11", "mapX": "127.5", "mapY": "37.5"}])
+            200,
+            json=payload(
+                [complete({"contentId": "11", "mapX": "127.5", "mapY": "37.5"}, GOCAMPING)]
+            ),
         )
 
     async with (

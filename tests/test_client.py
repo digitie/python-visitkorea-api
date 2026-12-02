@@ -12,6 +12,7 @@ from visitkorea.enums import AreaCode, Arrange, ContentType, Language
 from visitkorea.exceptions import TourApiAuthError, TourApiNoDataError, TourApiRequestError
 
 from .conftest import FakeResponse, FakeSession, tour_payload
+from .drift_rows import INTRO_12, complete
 
 
 def sample_tour_item() -> dict[str, str]:
@@ -43,6 +44,10 @@ def sample_tour_item() -> dict[str, str]:
         "zipcode": "03045",
         "cpyrhtDivCd": "Type1",
         "showFlag": "1",
+        # 형식 변경 검사: 엔드포인트별 키는 값이 없어도 원천이 보낸다.
+        "eventstartdate": "",
+        "eventenddate": "",
+        "telname": "",
     }
 
 
@@ -300,7 +305,7 @@ async def test_detail_common_parses_detail(fake_client_factory):
 
 
 async def test_detail_intro_info_and_images(fake_client_factory):
-    intro = {"contentid": "1", "contenttypeid": "12", "infocenter": "안내"}
+    intro = complete({"contentid": "1", "contenttypeid": "12", "infocenter": "안내"}, INTRO_12)
     repeat = {
         "contentid": "1",
         "contenttypeid": "25",
@@ -348,6 +353,9 @@ async def test_detail_pet_tour_parses_typed_fields(fake_client_factory):
         "relaAcdntRiskMtr": "낙상 주의",
         "relaPosesFcltyetc": "급수대",
         "etcAcmpyInfo": "내부 동반 불가",
+        "relaFrnshPrdlst": "",
+        "relaRntlPrdlst": "",
+        "relaPurcPrdlst": "",
         "unmodeled_field": "원문보존",
     }
     client, session = fake_client_factory(FakeResponse(tour_payload(row)))
@@ -375,8 +383,8 @@ async def test_sync_and_code_endpoints(fake_client_factory):
     client, session = fake_client_factory(
         FakeResponse(tour_payload(sample_tour_item())),
         FakeResponse(tour_payload({"code": "1", "name": "서울", "rnum": "1"})),
-        FakeResponse(tour_payload({"lDongRegnCd": "11", "lDongRegnNm": "서울특별시"})),
-        FakeResponse(tour_payload({"lclsSystm1Cd": "HS", "lclsSystm1Nm": "역사관광"})),
+        FakeResponse(tour_payload({"lDongRegnCd": "11", "lDongRegnNm": "서울특별시", "rnum": "1"})),
+        FakeResponse(tour_payload({"lclsSystm1Cd": "HS", "lclsSystm1Nm": "역사관광", "rnum": "1"})),
     )
 
     sync_page = await client.area_based_sync_list(show_flag="1", area_code="1", sigungu_code="23")
@@ -415,7 +423,10 @@ async def test_client_iter_pages_increments_page_no(fake_client_factory):
     client, session = fake_client_factory(
         FakeResponse(
             tour_payload(
-                [{"code": "1", "name": "서울"}, {"code": "2", "name": "인천"}],
+                [
+                    {"code": "1", "name": "서울", "rnum": "1"},
+                    {"code": "2", "name": "인천", "rnum": "1"},
+                ],
                 page_no=1,
                 num_of_rows=2,
                 total_count=3,
@@ -423,7 +434,7 @@ async def test_client_iter_pages_increments_page_no(fake_client_factory):
         ),
         FakeResponse(
             tour_payload(
-                {"code": "3", "name": "대전"},
+                {"code": "3", "name": "대전", "rnum": "1"},
                 page_no=2,
                 num_of_rows=2,
                 total_count=3,
@@ -454,7 +465,10 @@ async def test_client_iter_pages_max_items_stops_before_next_fetch(fake_client_f
     client, session = fake_client_factory(
         FakeResponse(
             tour_payload(
-                [{"code": "1", "name": "서울"}, {"code": "2", "name": "인천"}],
+                [
+                    {"code": "1", "name": "서울", "rnum": "1"},
+                    {"code": "2", "name": "인천", "rnum": "1"},
+                ],
                 page_no=1,
                 num_of_rows=2,
                 total_count=3,
@@ -462,7 +476,7 @@ async def test_client_iter_pages_max_items_stops_before_next_fetch(fake_client_f
         ),
         FakeResponse(
             tour_payload(
-                {"code": "3", "name": "대전"},
+                {"code": "3", "name": "대전", "rnum": "1"},
                 page_no=2,
                 num_of_rows=2,
                 total_count=3,
