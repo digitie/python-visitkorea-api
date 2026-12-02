@@ -18,6 +18,8 @@
   파서마다 "모델 필드 → 원천 키" 표(`RowSchema`)를 두고 파서와 검사가 같은 표를 쓴다.
   `KrTourApiClient`/`TourApiHubClient(schema_drift="raise"|"warn")`, 기본 `"raise"`. 원문 `call()`은 검사하지 않는다.
   2026-12-02 실응답 표본(`tests/data/schema-drift/`)으로 현재 표가 원천 키와 맞는지 오프라인 검사한다.
+- **envelope 검사**: 성공 코드·양수 `totalCount`인데 body에 `items` 키가 통째로 없으면 빈 페이지 대신
+  `TourApiParseError`다. `items: ""`처럼 키가 있고 빈 것은 그대로 빈 페이지다.
 
 - 두루누비 코스 GPX(`gpxpath`)를 받아 파싱하는 `fetch_durunubi_gpx`/`parse_durunubi_gpx`와 frozen 모델 `DurunubiGpxTrack`·`DurunubiGpxPoint`를 추가했습니다. https·허용 호스트(`durunubi.kr`)만, redirect 거부, 크기 상한, DOCTYPE/ENTITY 거부.
 - 관광사진(`photo_gallery`) typed 행 `PhotoGalleryItem`을 등록했습니다(`galContentId`는 갤러리 자체 id — 장소 `contentid`와 잇는 필드가 응답에 없음).

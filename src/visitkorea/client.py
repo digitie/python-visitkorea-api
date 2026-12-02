@@ -780,6 +780,15 @@ def _extract_items(
     service_name: str | None = None,
 ) -> tuple[Mapping[str, Any], ...]:
     items = body.get("items")
+    if "items" not in body and (to_int_or_none(body.get("totalCount")) or 0) > 0:
+        # 성공 코드·양수 totalCount인데 items 키가 통째로 없다 — 빈 결과가 아니라 envelope 형식
+        # 변경이다. (`items: ""`처럼 키가 있고 빈 것은 마지막 페이지 너머의 정상 빈 페이지다.)
+        raise TourApiParseError(
+            f"{endpoint}: response.body reported totalCount but contained no items field",
+            endpoint=endpoint,
+            service_name=service_name,
+            failure_kind="parse",
+        )
     if items in (None, "", []):
         return ()
     item_data: Any

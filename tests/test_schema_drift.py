@@ -252,3 +252,16 @@ def test_registry_tables_name_model_fields() -> None:
     for service, operations in service_views.SERVICE_ROW_SCHEMAS.items():
         for operation, schema in operations.items():
             assert set(schema.fields) <= set(models[service].model_fields), (service, operation)
+
+
+async def test_body_without_items_but_positive_total_is_not_empty() -> None:
+    page_body = {"numOfRows": 10, "pageNo": 1, "totalCount": 52, "rows": []}
+    async with client_for(page_body) as client:
+        with pytest.raises(TourApiParseError, match="no items field"):
+            await client.area_based_list()
+
+
+async def test_empty_items_past_last_page_stays_empty() -> None:
+    page_body = {"items": "", "numOfRows": 10, "pageNo": 99, "totalCount": 52}
+    async with client_for(page_body) as client:
+        assert (await client.area_based_list()).items == ()
