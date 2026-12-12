@@ -12,6 +12,12 @@
 
 ### 추가
 
+- **`http_transport=` 주입**: `KrTourApiClient`·`TourApiHubClient`(그가 내주는 서비스 client 포함)와
+  `fetch_durunubi_gpx()`가 `http_transport: httpx.AsyncBaseTransport | None = None`을 받는다. 주면 라이브러리가
+  만드는 세션의 모든 요청이 그 transport로 나간다(호출 로그 래퍼 등) — 헤더(User-Agent)·timeout·redirect
+  정책은 라이브러리 것을 그대로 쓴다. transport는 **빌린 것**이라 client를 닫아도 닫지 않는다(호출자 소유).
+  기본 세션의 `AsyncHTTPTransport(retries=0)`·연결 한도 같은 transport 옵션은 그때 호출자 몫이다.
+  `session=`(`fetch_durunubi_gpx`는 `client=`)과 함께 주면 `ValueError`. 생략하면 종전과 같다.
 - **원천 형식 변경 감지**: typed 응답 행이 1개 이상인데, 모델이 원천에서 읽는 필드의 알려진 키가 **모든 행에서
   하나도 없으면** `TourApiSchemaDriftError`(`TourApiParseError` 하위, `result_code="SCHEMA_DRIFT"`)를 낸다.
   키가 있고 값이 빈 것·희소 필드·0행은 정상이고, 새 키는 실패 사유가 아니라 메시지(`unknown_keys`)에만 실린다.

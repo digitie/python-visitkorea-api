@@ -7,6 +7,7 @@ import re
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from typing import Any, cast
 
+import httpx
 from kraddr.base import PlaceCoordinate
 
 from ._auth import DEFAULT_SERVICE_KEY_SOURCE, resolve_service_key
@@ -26,6 +27,7 @@ from ._provenance import call_context
 from ._ratelimit import AsyncTokenBucket
 from ._redact import credential_values, redact_debug, redact_exception, redact_result
 from ._service_views import TypedServiceView, _parse_rows, require_item_parser
+from ._transport import reject_session_with_transport
 from .client import DEFAULT_BASE_URL, DEFAULT_ENV_NAMES, _extract_items
 from .debug import DebugRun, debug_error, redact_sensitive
 from .enums import MobileOS
@@ -61,11 +63,20 @@ class TourApiHubClient:
         session: SessionLike | None = None,
         service_key_source: str = DEFAULT_SERVICE_KEY_SOURCE,
         schema_drift: SchemaDriftMode = "raise",
+        http_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         """``schema_drift`` applies to typed rows (``.typed`` views, ``related_tour``).
 
         Raw ``call()`` pages are returned as-is and are never checked.
+
+        ``http_transport``: route every request of this hub (and of every service client it
+        hands out) through the given ``httpx.AsyncBaseTransport``. The hub keeps its own headers,
+        timeout and redirect policy. The transport is borrowed — ``aclose()`` does not close it;
+        the caller closes it. Transport-level options of the default session
+        (``AsyncHTTPTransport(retries=0)``, connection limits) become the caller's
+        responsibility. Passing both ``session`` and ``http_transport`` raises ``ValueError``.
         """
+        reject_session_with_transport(session, http_transport)
         self.schema_drift = validate_schema_drift_mode(schema_drift)
         key = resolve_service_key(
             service_key,
@@ -87,6 +98,7 @@ class TourApiHubClient:
         self.max_backoff = max_backoff
         self.rate_limiter = rate_limiter if rate_limiter is not None else AsyncTokenBucket(max_rps)
         self._session = session
+        self._http_transport = http_transport
         self.closed = False
         TourApiHttp._validate_session(session)
         self._owns_session = session is None
@@ -136,7 +148,12 @@ class TourApiHubClient:
         if self.closed:
             raise RuntimeError("client is closed")
         if self._session is None:
-            self._session = cast("SessionLike", build_session())
+            session = (
+                build_session()
+                if self._http_transport is None
+                else build_session(http_transport=self._http_transport)
+            )
+            self._session = cast("SessionLike", session)
         TourApiHttp._validate_session(self._session)
         return self._session
 

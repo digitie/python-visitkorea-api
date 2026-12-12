@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import Field
 
+from ._transport import borrow_transport, reject_session_with_transport
 from .exceptions import (
     TourApiNoDataError,
     TourApiParseError,
@@ -175,17 +176,28 @@ async def fetch_durunubi_gpx(
     client: httpx.AsyncClient | None = None,
     timeout: float = _DEFAULT_TIMEOUT,
     max_bytes: int = _DEFAULT_MAX_BYTES,
+    http_transport: httpx.AsyncBaseTransport | None = None,
 ) -> DurunubiGpxTrack:
     """두루누비 `gpxpath` 한 파일을 받아 파싱한다.
 
-    `client`를 주면 그 세션을 쓰고 닫지 않는다(여러 코스를 받을 때 연결 재사용). 실패 분류:
+    `client`를 주면 그 세션을 쓰고 닫지 않는다(여러 코스를 받을 때 연결 재사용).
+    `http_transport`를 주면 라이브러리가 만드는 세션이 그 transport로 보낸다(호출 로그 래퍼 등).
+    transport는 빌린 것이라 닫지 않는다(호출자 소유). `client`와 함께 주면 `ValueError`. 실패 분류:
     URL 거부·4xx·redirect = `request`, 5xx·전송 실패 = `server`, 크기 초과·파싱 = `parse`,
     점 없음 = `no_data`.
     """
 
+    reject_session_with_transport(client, http_transport)
     checked = _checked_url(url)
     owned = client is None
-    session = client or httpx.AsyncClient(timeout=timeout, follow_redirects=False)
+    if client is not None:
+        session = client
+    elif http_transport is not None:
+        session = httpx.AsyncClient(
+            timeout=timeout, follow_redirects=False, transport=borrow_transport(http_transport)
+        )
+    else:
+        session = httpx.AsyncClient(timeout=timeout, follow_redirects=False)
     try:
         try:
             async with session.stream(

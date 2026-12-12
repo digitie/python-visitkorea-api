@@ -20,6 +20,7 @@ from ._convert import without_none
 from ._httpx import send_after_token
 from ._ratelimit import AsyncTokenBucket
 from ._redact import credential_values, redact_exception, redact_secret
+from ._transport import borrow_transport, reject_session_with_transport
 from .exceptions import (
     TourApiAuthError,
     TourApiError,
@@ -58,10 +59,17 @@ DEFAULT_USER_AGENT = (
 )
 
 
-def build_session(retries: int = 3) -> httpx.AsyncClient:
-    """자동 재시도 없이 비동기 세션을 만든다. 재시도는 토큰 획득 후 수행한다."""
+def build_session(
+    retries: int = 3, *, http_transport: httpx.AsyncBaseTransport | None = None
+) -> httpx.AsyncClient:
+    """자동 재시도 없이 비동기 세션을 만든다. 재시도는 토큰 획득 후 수행한다.
 
-    transport = httpx.AsyncHTTPTransport(retries=0)
+    ``http_transport``를 주면 기본 ``AsyncHTTPTransport(retries=0)`` 대신 그 transport로 보낸다.
+    세션을 닫아도 주입 transport는 닫지 않는다(호출자 소유). 연결 단계 자동 재시도를 끄는 것
+    (``retries=0``)·연결 한도 같은 transport 옵션은 그때 호출자 몫이다.
+    """
+
+    transport = borrow_transport(http_transport) or httpx.AsyncHTTPTransport(retries=0)
     return httpx.AsyncClient(
         headers={"User-Agent": DEFAULT_USER_AGENT},
         follow_redirects=True,
@@ -90,7 +98,9 @@ class TourApiHttp:
         max_rps: float = 5.0,
         rate_limiter: AsyncTokenBucket | None = None,
         sleep: AsyncSleep = asyncio.sleep,
+        http_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
+        reject_session_with_transport(session, http_transport)
         normalized_key = normalize_service_key(service_key)
         if not normalized_key:
             raise TourApiAuthError("service_key is required", failure_kind="auth")
@@ -100,6 +110,7 @@ class TourApiHttp:
         self.mobile_os = mobile_os
         self.mobile_app = mobile_app
         self._session = session
+        self._http_transport = http_transport
         self.closed = False
         self._parent_is_closed: Callable[[], bool] | None = None
         self._validate_session(session)
@@ -235,7 +246,12 @@ class TourApiHttp:
         if self.closed or (self._parent_is_closed is not None and self._parent_is_closed()):
             raise RuntimeError("client is closed")
         if self._session is None:
-            self._session = cast("SessionLike", build_session())
+            session = (
+                build_session()
+                if self._http_transport is None
+                else build_session(http_transport=self._http_transport)
+            )
+            self._session = cast("SessionLike", session)
         self._validate_session(self._session)
         return self._session
 
