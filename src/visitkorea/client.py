@@ -15,6 +15,7 @@ from datetime import date, datetime
 from typing import Any, TypeVar
 from weakref import WeakValueDictionary
 
+import httpx
 from kraddr.base import PlaceCoordinate
 
 from ._auth import DATA_GO_KR_ENV_NAMES, DEFAULT_SERVICE_KEY_SOURCE, resolve_service_key
@@ -90,12 +91,20 @@ class KrTourApiClient:
         session: SessionLike | None = None,
         service_key_source: str = DEFAULT_SERVICE_KEY_SOURCE,
         schema_drift: SchemaDriftMode = "raise",
+        http_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         """``schema_drift``: what to do when a source field's keys vanish from every row.
 
         The default ``"raise"`` raises :class:`TourApiSchemaDriftError` (a
         ``TourApiParseError``). ``"warn"`` only emits :class:`TourApiSchemaDriftWarning` and
         returns the page with that field set to ``None``.
+
+        ``http_transport``: route every request of this client through the given
+        ``httpx.AsyncBaseTransport`` (e.g. an outbound call-log wrapper). The client keeps its own
+        headers, timeout and redirect policy. The transport is borrowed — closing the client does
+        not close it; the caller closes it. Transport-level options the default session sets
+        (``AsyncHTTPTransport(retries=0)``, connection limits) become the caller's responsibility.
+        Passing both ``session`` and ``http_transport`` raises ``ValueError``.
         """
         self.schema_drift = validate_schema_drift_mode(schema_drift)
         key = resolve_service_key(
@@ -131,6 +140,7 @@ class KrTourApiClient:
             backoff_factor=backoff_factor,
             max_backoff=max_backoff,
             rate_limiter=self.rate_limiter,
+            http_transport=http_transport,
         )
 
     @classmethod
