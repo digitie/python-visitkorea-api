@@ -163,3 +163,16 @@ async def test_durunubi_route_course_join():
     assert child.route_idx == parent.route_idx == "01"
     assert session.calls[0]["params"]["themeNm"] == "남파랑길"
     assert session.calls[1]["params"]["routeIdx"] == "01"
+
+
+@pytest.mark.parametrize("bad", [{}, ["01"], True, False, 1.2, " "])
+async def test_durunubi_invalid_join_key(bad):
+    route = {"routeIdx": bad, "themeNm": "길"}
+    course = complete({"routeIdx": bad, "crsIdx": "C1"}, DURUNUBI_COURSE)
+    session = FakeSession([FakeResponse(tour_payload(row)) for row in (route, course)])
+    async with TourApiHubClient("KEY", session=session) as hub:
+        view = hub.durunubi.typed
+        parent = (await view.route_list()).items[0]
+        child = (await view.course_list()).items[0]
+    assert parent.route_idx is child.route_idx is None
+    assert parent.raw["routeIdx"] == child.raw["routeIdx"] == bad

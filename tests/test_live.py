@@ -263,7 +263,24 @@ async def test_live_hub_durunubi_or_auth_error():
 
 async def test_live_durunubi_route_course_join():
     async with TourApiHubClient(_service_key(), mobile_app="visitkorea-live-test") as hub:
-        routes = await hub.durunubi.typed.route_list(num_of_rows=100)
-        courses = await hub.durunubi.typed.course_list(num_of_rows=10)
-        parents = {row.route_idx for row in routes.items if row.route_idx and row.name}
-        assert parents and any(row.route_idx in parents for row in courses.items)
+        view = hub.durunubi.typed
+        children = [
+            row async for page in view.iter_pages("courseList", num_of_rows=100)
+            for row in page.items
+        ]
+        key = next(row.route_idx for row in children if row.route_idx)
+        parents = {}
+        async for page in view.iter_pages("routeList", num_of_rows=100):
+            for route in page.items:
+                assert route.route_idx and route.route_idx not in parents
+                parents[route.route_idx] = route
+        assert parents[key].name
+        assert not sum(row.route_idx not in parents for row in children)
+        filtered = [
+            row async for page in view.iter_pages("courseList", route_idx=key, num_of_rows=100)
+            for row in page.items
+        ]
+        assert filtered and all(row.route_idx == key for row in filtered)
+        assert {row.course_idx for row in filtered} == {
+            row.course_idx for row in children if row.route_idx == key
+        }

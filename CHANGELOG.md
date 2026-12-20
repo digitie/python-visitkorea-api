@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 두루누비 길과 코스의 잘못된 연결 키는 `None`으로 처리한다.
+
 ### 호환 깨짐
 - 두루누비 `typed.route_list()`는 이제 `DurunubiRouteItem`을 반환한다. [길과 코스 연결](docs/map-1691.md)을 참고한다.
 
