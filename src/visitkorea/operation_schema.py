@@ -491,6 +491,16 @@ def _parameters_for_operation(
             _text("content_id", "contentId", "Content ID"),
             _text("keyword", "keyword", "Keyword"),
         )
+    if service_id == "durunubi":
+        division = _text("brd_div", "brdDiv", "걷기/자전거 구분")
+        if operation == "routeList":
+            return (_text("theme_name", "themeNm", "길 명"), division)
+        return (
+            _text("route_idx", "routeIdx", "길 고유번호"),
+            _text("course_name", "crsKorNm", "코스명"),
+            _text("course_level", "crsLevel", "난이도"),
+            division,
+        )
     if family == "course_list":
         return (
             _text("route_idx", "routeIdx", "Route ID"),

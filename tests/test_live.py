@@ -259,3 +259,11 @@ async def test_live_hub_durunubi_or_auth_error():
             pytest.skip(f"Durunubi HTTP {exc.status_code}, result_code={exc.result_code}")
         assert page.context.service_name == "Durunubi"
         assert isinstance(page.items, tuple)
+
+
+async def test_live_durunubi_route_course_join():
+    async with TourApiHubClient(_service_key(), mobile_app="visitkorea-live-test") as hub:
+        routes = await hub.durunubi.typed.route_list(num_of_rows=100)
+        courses = await hub.durunubi.typed.course_list(num_of_rows=10)
+        parents = {row.route_idx for row in routes.items if row.route_idx and row.name}
+        assert parents and any(row.route_idx in parents for row in courses.items)

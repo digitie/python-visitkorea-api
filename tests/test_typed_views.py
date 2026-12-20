@@ -7,6 +7,7 @@ import pytest
 from visitkorea import (
     DataLabVisitorItem,
     DurunubiCourseItem,
+    DurunubiRouteItem,
     GoCampingItem,
     MedicalTourItem,
     TourApiHubClient,
@@ -140,3 +141,25 @@ def test_async_typed_service_view():
         assert pages[0].items[0].facility_name == "A"
 
     asyncio.run(run())
+
+
+async def test_durunubi_route_course_join():
+    route = {
+        "routeIdx": "01", "themeNm": "남파랑길", "linemsg": "한줄소개",
+        "themedescs": "상세", "brdDiv": "W", "createdtime": "", "modifiedtime": "",
+        "extra": "원문",
+    }
+    course = complete({"routeIdx": "01", "crsIdx": "C1"}, DURUNUBI_COURSE)
+    session = FakeSession([FakeResponse(tour_payload(row)) for row in (route, course)])
+    async with TourApiHubClient("KEY", session=session) as hub:
+        view = hub.service("durunubi").typed
+        pages = [p async for p in view.iter_pages("routeList", theme_name="남파랑길")]
+        parent = pages[0].items[0]
+        child = (await view.course_list(route_idx=parent.route_idx)).items[0]
+    assert isinstance(parent, DurunubiRouteItem)
+    assert (parent.name, parent.summary, parent.description) == ("남파랑길", "한줄소개", "상세")
+    assert parent.raw["extra"] == "원문"
+    assert isinstance(child, DurunubiCourseItem)
+    assert child.route_idx == parent.route_idx == "01"
+    assert session.calls[0]["params"]["themeNm"] == "남파랑길"
+    assert session.calls[1]["params"]["routeIdx"] == "01"
