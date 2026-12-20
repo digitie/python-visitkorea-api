@@ -169,3 +169,93 @@ async def test_live_hub_debug_area_codes():
         assert run.parsed.context.service_name == "KorService2"
         assert run.parsed.context.endpoint == "areaCode2"
         assert _service_key() not in repr(run)
+
+
+async def test_live_kor_area_based_list_and_iter_pages():
+    async with _kor_client() as client:
+        pages = []
+        async for page in client.iter_pages(
+            client.area_based_list,
+            area_code=1,
+            content_type_id=ContentType.TOURIST_ATTRACTION,
+            num_of_rows=2,
+            max_pages=2,
+        ):
+            pages.append(page)
+
+        assert len(pages) >= 1
+        assert pages[0].context.endpoint == "areaBasedList2"
+        assert pages[0].items
+        for item in pages[0].items:
+            assert item.content_id is not None
+            assert item.raw
+
+
+async def test_live_kor_location_based_and_category_codes():
+    async with _kor_client() as client:
+        cats = await client.category_codes(num_of_rows=5)
+        assert cats.context.endpoint == "categoryCode2"
+        assert cats.items
+
+        nearby = await client.location_based_list(
+            map_x=126.9770,
+            map_y=37.5796,
+            radius=1000,
+            num_of_rows=3,
+        )
+        assert nearby.context.endpoint == "locationBasedList2"
+        assert isinstance(nearby.items, tuple)
+
+
+async def test_live_kor_detail_intro_info_and_image():
+    async with _kor_client() as client:
+        search = await client.search_keyword(
+            "경복궁",
+            content_type_id=ContentType.TOURIST_ATTRACTION,
+            num_of_rows=1,
+        )
+        if search.is_empty or not search.items[0].content_id:
+            pytest.skip("no live content id for detail endpoints")
+        content_id = search.items[0].content_id
+        content_type_id = search.items[0].content_type_id or ContentType.TOURIST_ATTRACTION
+
+        intro = await client.detail_intro(content_id, content_type_id)
+        assert intro.context.endpoint == "detailIntro2"
+
+        try:
+            info = await client.detail_info(content_id, content_type_id)
+            assert info.context.endpoint == "detailInfo2"
+        except TourApiNoDataError:
+            pass
+
+        try:
+            images = await client.detail_images(content_id, num_of_rows=3)
+            assert images.context.endpoint == "detailImage2"
+        except TourApiNoDataError:
+            pass
+
+
+async def test_live_hub_photo_gallery_or_auth_error():
+    async with TourApiHubClient(
+        _service_key(), mobile_app="visitkorea-live-test", timeout=20
+    ) as hub:
+        try:
+            page = await hub.photo_gallery.call("galleryList1", num_of_rows=2)
+        except TourApiAuthError as exc:
+            pytest.skip(
+                f"PhotoGalleryService1 HTTP {exc.status_code}, result_code={exc.result_code}"
+            )
+        assert page.context.service_name == "PhotoGalleryService1"
+        assert isinstance(page.items, tuple)
+
+
+async def test_live_hub_durunubi_or_auth_error():
+    async with TourApiHubClient(
+        _service_key(), mobile_app="visitkorea-live-test", timeout=20
+    ) as hub:
+        try:
+            page = await hub.durunubi.typed.course_list(num_of_rows=2)
+        except TourApiAuthError as exc:
+            pytest.skip(f"Durunubi HTTP {exc.status_code}, result_code={exc.result_code}")
+        assert page.context.service_name == "Durunubi"
+        assert isinstance(page.items, tuple)

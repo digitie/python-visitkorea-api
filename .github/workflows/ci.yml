@@ -39,4 +39,4 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
-      - run: python -m pytest -q -m "not live"
+      - run: python -m pytest -q -m "not live" --cov=visitkorea --cov-fail-under=90

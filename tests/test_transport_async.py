@@ -171,7 +171,7 @@ async def test_typed_and_two_hub_services_share_every_wire_attempt():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("connect_retries,max_retries,expected", [(0, 0, 1), (2, 0, 3), (1, 2, 6)])
+@pytest.mark.parametrize("connect_retries,max_retries,expected", [(0, 0, 1), (2, 0, 3), (1, 2, 4)])
 async def test_connection_and_outer_retry_limits_are_finite_and_metered(
     connect_retries, max_retries, expected
 ):

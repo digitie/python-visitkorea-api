@@ -76,9 +76,24 @@ def jsonable(obj: Any) -> Any:
     return obj
 
 
-def redact_sensitive(obj: Any) -> Any:
-    """Mask API-key/token-shaped values anywhere in a dict/list structure."""
+_SENSITIVE_STRING_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9_-])"
+    r"(service_?key|service-key|api_?key|x-api-key|auth_?key|access_?token|refresh_?token|authorization)"
+    r"(\s*[=:]\s*)([^\s&'\",;)}\]]+)"
+)
+_BEARER_STRING_RE = re.compile(r"(?i)\b(Bearer)(\s+)([^\s&'\",;)}\]]+)")
 
+
+def _redact_string(text: str) -> str:
+    text = _SENSITIVE_STRING_RE.sub(r"\1\2<REDACTED>", text)
+    return _BEARER_STRING_RE.sub(r"\1\2<REDACTED>", text)
+
+
+def redact_sensitive(obj: Any) -> Any:
+    """Mask API-key/token-shaped values anywhere in a dict/list/string structure."""
+
+    if isinstance(obj, str):
+        return _redact_string(obj)
     if isinstance(obj, Mapping):
         redacted: dict[str, Any] = {}
         for key, value in obj.items():
@@ -126,7 +141,11 @@ def save_fixture(
     """Save one debug run as a pytest-replayable fixture JSON file."""
 
     safe_case_name = slugify_case_name(case_name)
-    fixture_dir = Path(base_dir) / function_name
+    safe_function_name = _validate_function_name(function_name)
+    base_path = Path(base_dir).resolve()
+    fixture_dir = (base_path / safe_function_name).resolve()
+    if not fixture_dir.is_relative_to(base_path) or fixture_dir == base_path:
+        raise ValueError(f"invalid function_name: {function_name!r}")
     fixture_dir.mkdir(parents=True, exist_ok=True)
     fixture_path = fixture_dir / f"{safe_case_name}.json"
     if fixture_path.exists() and not overwrite:
@@ -134,13 +153,13 @@ def save_fixture(
 
     fixture = {
         "name": safe_case_name,
-        "function": function_name,
+        "function": safe_function_name,
         "description": description,
         "input": redact_sensitive(jsonable(input_data)),
         "request": redact_sensitive(jsonable(request_data)),
         "response": redact_sensitive(jsonable(response_data)),
-        "parsed": jsonable(parsed_result),
-        "processed": jsonable(processed_result),
+        "parsed": redact_sensitive(jsonable(parsed_result)),
+        "processed": redact_sensitive(jsonable(processed_result)),
         "assertion": dict(assertion or DEFAULT_ASSERTION),
         "meta": {
             "created_at": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
@@ -152,6 +171,21 @@ def save_fixture(
         json.dump(fixture, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
     return fixture_path
+
+
+def _validate_function_name(value: str) -> str:
+    cleaned = value.strip()
+    if (
+        not cleaned
+        or cleaned in {".", ".."}
+        or "/" in cleaned
+        or "\\" in cleaned
+        or ":" in cleaned
+        or ".." in cleaned
+        or Path(cleaned).is_absolute()
+    ):
+        raise ValueError(f"invalid function_name: {value!r}")
+    return cleaned
 
 
 def slugify_case_name(value: str) -> str:

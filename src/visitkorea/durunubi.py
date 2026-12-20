@@ -106,8 +106,8 @@ def parse_durunubi_gpx(data: bytes, *, source_url: str | None = None) -> Durunub
     점이 하나도 없으면 `TourApiNoDataError`, 문서가 GPX가 아니거나 깨졌으면 `TourApiParseError`.
     """
 
-    head = data[:4096].lower()
-    if b"<!doctype" in head or b"<!entity" in data.lower():
+    lowered = data.lower()
+    if b"<!doctype" in lowered or b"<!entity" in lowered:
         raise TourApiParseError(
             "durunubi gpx: DOCTYPE/ENTITY 선언이 있는 문서는 파싱하지 않는다",
             endpoint=_GPX_ENDPOINT,
