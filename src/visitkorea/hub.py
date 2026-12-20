@@ -85,7 +85,8 @@ class TourApiHubClient:
         )
         if not key:
             raise TourApiAuthError(
-                "service_key is required. Pass service_key=... or set DATA_GO_KR_SERVICE_KEY."
+                "service_key is required. Pass service_key=... or set DATA_GO_KR_SERVICE_KEY.",
+                failure_kind="auth",
             )
         self.service_key = key
         self.mobile_os = str(enum_value(mobile_os))
@@ -123,7 +124,10 @@ class TourApiHubClient:
         )
         if not service_key:
             names = ", ".join((name, *fallback_names))
-            raise TourApiAuthError(f"none of these environment variables are set: {names}")
+            raise TourApiAuthError(
+                f"none of these environment variables are set: {names}",
+                failure_kind="auth",
+            )
         return cls(service_key=service_key, **kwargs)
 
     async def __aenter__(self) -> TourApiHubClient:
@@ -175,7 +179,10 @@ class TourApiHubClient:
             definition = SERVICE_BY_KEY[key.lower()]
         except KeyError as exc:
             known = ", ".join(service.key for service in SERVICE_DEFINITIONS)
-            raise TourApiRequestError(f"unknown TourAPI service {key!r}; known: {known}") from exc
+            raise TourApiRequestError(
+                f"unknown TourAPI service {key!r}; known: {known}",
+                failure_kind="request",
+            ) from exc
         if self.closed:
             raise RuntimeError("client is closed")
         cached = self._service_clients.get(definition.key)
@@ -245,7 +252,8 @@ class TourApiHubClient:
         if response_type != "json":
             raise TourApiRequestError(
                 "visitkorea TourAPI always responds with JSON; "
-                f"response_type={response_type!r} is not supported."
+                f"response_type={response_type!r} is not supported.",
+                failure_kind="request",
             )
 
         pythonic_params = dict(params or {})

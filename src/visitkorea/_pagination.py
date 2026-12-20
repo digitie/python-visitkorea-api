@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable
-from typing import TypeVar
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from typing import Any, TypeVar
 
 from .exceptions import TourApiParseError
 from .models import Page
@@ -11,6 +11,22 @@ from .models import Page
 T = TypeVar("T")
 
 
+
+
+def _page_signature(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a copy of raw response without body.pageNo for stall detection."""
+
+    copied = dict(raw)
+    response = copied.get("response")
+    if isinstance(response, Mapping):
+        response_copy = dict(response)
+        body = response_copy.get("body")
+        if isinstance(body, Mapping) and "pageNo" in body:
+            body_copy = dict(body)
+            body_copy.pop("pageNo", None)
+            response_copy["body"] = body_copy
+        copied["response"] = response_copy
+    return copied
 
 
 async def iter_paginated_pages(
@@ -43,7 +59,8 @@ async def iter_paginated_pages(
         page = await fetch_page(current_page_no, num_of_rows)
         if page.is_empty:
             return
-        if previous_raw is not None and page.raw == previous_raw:
+        signature = _page_signature(page.raw)
+        if previous_raw is not None and signature == previous_raw:
             raise TourApiParseError(
                 f"page {current_page_no} repeated the previous page's data; "
                 "upstream pagination did not advance",
@@ -51,7 +68,7 @@ async def iter_paginated_pages(
                 service_name=page.service_name,
                 failure_kind="parse",
             )
-        previous_raw = page.raw
+        previous_raw = signature
 
         yield page
         pages_seen += 1

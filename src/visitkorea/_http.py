@@ -131,7 +131,10 @@ class TourApiHttp:
     ) -> Mapping[str, Any]:
         token = _request_secrets.set((self.service_key, *credential_values(params)))
         try:
-            endpoint_path = endpoint.strip("/")
+            endpoint_path = _validate_endpoint_path(
+                endpoint,
+                service_name=self.service_name,
+            )
             url = f"{self.base_url}/{self.service_name}/{endpoint_path}"
             request_params = without_none(
                 tourapi_request_params(
@@ -166,12 +169,13 @@ class TourApiHttp:
                         and connection_attempt < self.retries
                     ):
                         delay = (
-                            0.0 if connection_attempt == 0 else 0.5 * 2 ** (connection_attempt - 1)
+                            0.0
+                            if connection_attempt == 0
+                            else min(self.max_backoff, 0.5 * 2 ** (connection_attempt - 1))
                         )
                         connection_attempt += 1
                         await self._sleep(delay)
                         continue
-                    connection_attempt = 0
                     if attempt < self.max_retries and isinstance(exc, httpx.TransportError):
                         logger.debug(
                             "visitkorea retrying %s/%s after transport error (attempt %s)",
@@ -518,6 +522,24 @@ def _raise_for_flat_error(
     raise AssertionError("unreachable")
 
 
+def _validate_endpoint_path(endpoint: str, *, service_name: str) -> str:
+    endpoint_path = endpoint.strip("/")
+    if (
+        not endpoint_path
+        or "://" in endpoint_path
+        or any(ch in endpoint_path for ch in ("?", "#", "\\"))
+        or any(ch.isspace() for ch in endpoint_path)
+        or ".." in endpoint_path.split("/")
+    ):
+        raise TourApiRequestError(
+            f"invalid TourAPI endpoint: {endpoint!r}",
+            endpoint=endpoint,
+            service_name=service_name,
+            failure_kind="request",
+        )
+    return endpoint_path
+
+
 def _raise_for_xml_error(
     text: str,
     *,
@@ -528,6 +550,14 @@ def _raise_for_xml_error(
     text = text.strip()
     if not text.startswith("<"):
         return
+    lowered = text.lower()
+    if "<!doctype" in lowered or "<!entity" in lowered:
+        raise TourApiParseError(
+            "TourAPI XML response contains disallowed DOCTYPE/ENTITY declaration",
+            endpoint=endpoint,
+            service_name=service_name,
+            failure_kind="parse",
+        )
     try:
         root = ElementTree.fromstring(text)
     except ElementTree.ParseError:

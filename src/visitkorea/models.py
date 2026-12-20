@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Generic, TypeAlias, TypeVar
@@ -118,9 +119,16 @@ class TourItem(TourApiModel):
 
     @property
     def coordinate(self) -> PlaceCoordinate | None:
-        """Return standardized WGS84 coordinates when both axes are present."""
+        """Return standardized WGS84 coordinates when both axes are finite and in range."""
 
         if self.map_x is None or self.map_y is None:
+            return None
+        if not (
+            math.isfinite(self.map_x)
+            and math.isfinite(self.map_y)
+            and -180.0 <= self.map_x <= 180.0
+            and -90.0 <= self.map_y <= 90.0
+        ):
             return None
         return PlaceCoordinate(lat=self.map_y, lon=self.map_x)
 
@@ -189,9 +197,16 @@ class TourDetail(TourApiModel):
 
     @property
     def coordinate(self) -> PlaceCoordinate | None:
-        """Return standardized WGS84 coordinates when both axes are present."""
+        """Return standardized WGS84 coordinates when both axes are finite and in range."""
 
         if self.map_x is None or self.map_y is None:
+            return None
+        if not (
+            math.isfinite(self.map_x)
+            and math.isfinite(self.map_y)
+            and -180.0 <= self.map_x <= 180.0
+            and -90.0 <= self.map_y <= 90.0
+        ):
             return None
         return PlaceCoordinate(lat=self.map_y, lon=self.map_x)
 
