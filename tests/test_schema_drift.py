@@ -254,7 +254,10 @@ def test_registry_tables_name_model_fields() -> None:
     }
     for service, operations in service_views.SERVICE_ROW_SCHEMAS.items():
         for operation, schema in operations.items():
-            assert set(schema.fields) <= set(models[service].model_fields), (service, operation)
+            model = models[service]
+            if (service, operation) == ("durunubi", "routeList"):
+                model = service_models.DurunubiRouteItem
+            assert set(schema.fields) <= set(model.model_fields), (service, operation)
 
 
 async def test_body_without_items_but_positive_total_is_not_empty() -> None:
@@ -272,6 +275,7 @@ async def test_empty_items_past_last_page_stays_empty() -> None:
 
 #: 실응답 표본이 없어 미검증인 표/오퍼레이션. 승격하면 여기서 뺀다(`_drift.py` 절차).
 UNVERIFIED_SERVICE_OPS = {
+    ("durunubi", "routeList"),
     ("gocamping", "locationBasedList"), ("gocamping", "searchList"),
     ("gocamping", "basedSyncList"), ("photo_gallery", "gallerySearchList1"),
     ("odii", "themeLocationBasedList"), ("odii", "themeSearchList"),

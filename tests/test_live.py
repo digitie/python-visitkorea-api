@@ -259,3 +259,31 @@ async def test_live_hub_durunubi_or_auth_error():
             pytest.skip(f"Durunubi HTTP {exc.status_code}, result_code={exc.result_code}")
         assert page.context.service_name == "Durunubi"
         assert isinstance(page.items, tuple)
+
+
+async def test_live_durunubi_route_course_join():
+    async with TourApiHubClient(_service_key(), mobile_app="visitkorea-live-test") as hub:
+        view = hub.durunubi.typed
+        children = [
+            row async for page in view.iter_pages("courseList", num_of_rows=100)
+            for row in page.items
+        ]
+        assert children and all(row.course_idx for row in children)
+        assert len({row.course_idx for row in children}) == len(children)
+        key = next(row.route_idx for row in children if row.route_idx)
+        parents = {}
+        async for page in view.iter_pages("routeList", num_of_rows=100):
+            for route in page.items:
+                assert route.route_idx and route.route_idx not in parents
+                parents[route.route_idx] = route
+        assert parents[key].name
+        assert not sum(row.route_idx not in parents for row in children)
+        filtered = [
+            row async for page in view.iter_pages("courseList", route_idx=key, num_of_rows=100)
+            for row in page.items
+        ]
+        assert filtered and all(row.course_idx and row.route_idx == key for row in filtered)
+        assert len({row.course_idx for row in filtered}) == len(filtered)
+        assert {row.course_idx for row in filtered} == {
+            row.course_idx for row in children if row.route_idx == key
+        }

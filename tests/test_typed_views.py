@@ -7,6 +7,7 @@ import pytest
 from visitkorea import (
     DataLabVisitorItem,
     DurunubiCourseItem,
+    DurunubiRouteItem,
     GoCampingItem,
     MedicalTourItem,
     TourApiHubClient,
@@ -140,3 +141,70 @@ def test_async_typed_service_view():
         assert pages[0].items[0].facility_name == "A"
 
     asyncio.run(run())
+
+
+async def test_durunubi_route_course_join():
+    route = {
+        "routeIdx": "01", "themeNm": "남파랑길", "linemsg": "한줄소개",
+        "themedescs": "상세", "brdDiv": "W", "createdtime": "", "modifiedtime": "",
+        "extra": "원문",
+    }
+    course = complete({"routeIdx": "01", "crsIdx": "C1"}, DURUNUBI_COURSE)
+    session = FakeSession([FakeResponse(tour_payload(row)) for row in (route, course)])
+    async with TourApiHubClient("KEY", session=session) as hub:
+        view = hub.service("durunubi").typed
+        pages = [p async for p in view.iter_pages("routeList", theme_name="남파랑길")]
+        parent = pages[0].items[0]
+        child = (await view.course_list(route_idx=parent.route_idx)).items[0]
+    assert isinstance(parent, DurunubiRouteItem)
+    assert (parent.name, parent.summary, parent.description) == ("남파랑길", "한줄소개", "상세")
+    assert parent.raw["extra"] == "원문"
+    assert isinstance(child, DurunubiCourseItem)
+    assert child.route_idx == parent.route_idx == "01"
+    assert session.calls[0]["params"]["themeNm"] == "남파랑길"
+    assert session.calls[1]["params"]["routeIdx"] == "01"
+
+
+@pytest.mark.parametrize("bad", [{}, ["01"], True, False, 1.2, " "])
+async def test_durunubi_invalid_join_key(bad):
+    route = complete(
+        {"routeIdx": bad, "themeNm": "길"}, SERVICE_ROW_SCHEMAS["durunubi"]["routeList"]
+    )
+    course = complete({"routeIdx": bad, "crsIdx": bad}, DURUNUBI_COURSE)
+    session = FakeSession([FakeResponse(tour_payload(row)) for row in (route, course)])
+    async with TourApiHubClient("KEY", session=session) as hub:
+        view = hub.durunubi.typed
+        parent = (await view.route_list()).items[0]
+        child = (await view.course_list()).items[0]
+    assert parent.route_idx is child.route_idx is child.course_idx is None
+    assert child.raw["crsIdx"] == bad
+    assert parent.raw["routeIdx"] == child.raw["routeIdx"] == bad
+
+
+async def test_durunubi_parent_on_second_page_and_filtered_children():
+    def response(row, number=1, total=2):
+        return FakeResponse(tour_payload(row, page_no=number, num_of_rows=1, total_count=total))
+
+    schema = SERVICE_ROW_SCHEMAS["durunubi"]["routeList"]
+    child = complete({"routeIdx": 7, "crsIdx": "A"}, DURUNUBI_COURSE)
+    session = FakeSession([
+        response(child, total=1),
+        response(complete({"routeIdx": "07", "themeNm": "다른 길"}, schema)),
+        response(complete({"routeIdx": "7", "themeNm": "연결할 길"}, schema), 2),
+        response(child),
+        response(dict(child, crsIdx="B"), 2),
+    ])
+    async with TourApiHubClient("KEY", session=session) as hub:
+        view = hub.durunubi.typed
+        key = (await view.course_list(num_of_rows=1)).items[0].route_idx
+        parents = {
+            row.route_idx: row.name async for page in view.iter_pages("routeList", num_of_rows=1)
+            for row in page.items
+        }
+        children = [
+            row async for page in view.iter_pages("courseList", route_idx=key, num_of_rows=1)
+            for row in page.items
+        ]
+    assert parents[key] == "연결할 길"
+    assert [(row.route_idx, row.course_idx) for row in children] == [("7", "A"), ("7", "B")]
+    assert [call["params"]["routeIdx"] for call in session.calls[3:]] == ["7", "7"]

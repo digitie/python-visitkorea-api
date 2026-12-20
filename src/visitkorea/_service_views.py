@@ -14,6 +14,7 @@ from .models import Page, RawRecord, TourApiModel
 from .service_models import (
     DataLabVisitorItem,
     DurunubiCourseItem,
+    DurunubiRouteItem,
     GoCampingItem,
     MedicalTourItem,
     OdiiItem,
@@ -47,6 +48,17 @@ _GOCAMPING = RowSchema({
     "map_x": ("mapX",),
     "map_y": ("mapY",),
 })
+
+# 공공데이터포털 15101974 routeList_item. 실응답 확보 전에는 경고만 낸다.
+_DURUNUBI_ROUTE = RowSchema({
+    "route_idx": ("routeIdx",),
+    "name": ("themeNm",),
+    "summary": ("linemsg",),
+    "description": ("themedescs",),
+    "brd_div": ("brdDiv",),
+    "created_time": ("createdtime",),
+    "modified_time": ("modifiedtime",),
+}, verified=False)
 
 _DURUNUBI_COURSE = RowSchema({
     "route_idx": ("routeIdx",),
@@ -162,11 +174,32 @@ def _gocamping_item(row: Mapping[str, Any]) -> GoCampingItem:
     )
 
 
+def _join_id(schema: RowSchema, row: Mapping[str, Any], field: str) -> str | None:
+    value = schema.first(row, field)
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    return strip_or_none(value)
+
+
+def _durunubi_route_item(row: Mapping[str, Any]) -> DurunubiRouteItem:
+    s = _DURUNUBI_ROUTE
+    return DurunubiRouteItem(
+        route_idx=_join_id(s, row, "route_idx"),
+        name=_s(s, row, "name"),
+        summary=_s(s, row, "summary"),
+        description=_s(s, row, "description"),
+        brd_div=_s(s, row, "brd_div"),
+        created_time=_s(s, row, "created_time"),
+        modified_time=_s(s, row, "modified_time"),
+        raw=row,
+    )
+
+
 def _durunubi_course_item(row: Mapping[str, Any]) -> DurunubiCourseItem:
     s = _DURUNUBI_COURSE
     return DurunubiCourseItem(
-        route_idx=_s(s, row, "route_idx"),
-        course_idx=_s(s, row, "course_idx"),
+        route_idx=_join_id(s, row, "route_idx"),
+        course_idx=_join_id(s, row, "course_idx"),
         name=_s(s, row, "name"),
         distance=_s(s, row, "distance"),
         required_time=_s(s, row, "required_time"),
@@ -300,7 +333,7 @@ SERVICE_ROW_SCHEMAS: dict[str, dict[str, RowSchema]] = {
             ("locationBasedList", "searchList", "basedSyncList"), _GOCAMPING.as_unverified()
         ),
     },
-    "durunubi": {"courseList": _DURUNUBI_COURSE},
+    "durunubi": {"courseList": _DURUNUBI_COURSE, "routeList": _DURUNUBI_ROUTE},
     "photo_gallery": {
         "galleryList1": _PHOTO_GALLERY,
         "gallerySearchList1": _PHOTO_GALLERY.as_unverified(),
@@ -405,7 +438,10 @@ class TypedServiceView:
             page = await self._client._call(
                 operation, params=params, page_no=page_no, num_of_rows=num_of_rows, **kwargs
             )
-            typed = _retype_page(page, self._parser)
+            parser = self._parser
+            if self._client.definition.key == "durunubi" and page.context.endpoint == "routeList":
+                parser = _durunubi_route_item
+            typed = _retype_page(page, parser)
             schema = row_schema_for(self._client.definition.key, page.context.endpoint)
             if schema is not None:
                 check_schema_drift(

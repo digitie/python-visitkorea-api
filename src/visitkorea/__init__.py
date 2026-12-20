@@ -72,6 +72,7 @@ from .operation_schema import (
 from .service_models import (
     DataLabVisitorItem,
     DurunubiCourseItem,
+    DurunubiRouteItem,
     GoCampingItem,
     MedicalTourItem,
     OdiiItem,
@@ -129,6 +130,7 @@ __all__ = [
     "DurunubiCourseItem",
     "DurunubiGpxPoint",
     "DurunubiGpxTrack",
+    "DurunubiRouteItem",
     "GoCampingItem",
     "ImageInfo",
     "IntroInfo",

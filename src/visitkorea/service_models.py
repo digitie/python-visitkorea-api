@@ -55,6 +55,19 @@ class GoCampingItem(_CoordinateModel):
     raw: RawRecord = Field(repr=False)
 
 
+class DurunubiRouteItem(TourApiModel):
+    """두루누비 길 정보. route_idx로 코스와 연결한다."""
+
+    route_idx: str | None
+    name: str | None
+    summary: str | None
+    description: str | None
+    brd_div: str | None
+    created_time: str | None
+    modified_time: str | None
+    raw: RawRecord = Field(repr=False)
+
+
 class DurunubiCourseItem(TourApiModel):
     """Walking/cycling course record from the Durunubi service."""
 

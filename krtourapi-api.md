@@ -286,3 +286,5 @@ TourApiError
 - [docs/testing.md](docs/testing.md): offline/live/documentation 테스트 정책
 - [docs/troubleshooting.md](docs/troubleshooting.md): 인증, 좌표, Hub, 모델 문제 해결
 - [docs/repeated-mistakes.md](docs/repeated-mistakes.md): 반복 실수와 guardrail
+
+두루누비의 길 목록 모델과 코스 연동은 [길과 코스 연결](docs/map-1691.md)을 참고한다.
