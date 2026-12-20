@@ -170,13 +170,14 @@ async def test_durunubi_invalid_join_key(bad):
     route = complete(
         {"routeIdx": bad, "themeNm": "길"}, SERVICE_ROW_SCHEMAS["durunubi"]["routeList"]
     )
-    course = complete({"routeIdx": bad, "crsIdx": "C1"}, DURUNUBI_COURSE)
+    course = complete({"routeIdx": bad, "crsIdx": bad}, DURUNUBI_COURSE)
     session = FakeSession([FakeResponse(tour_payload(row)) for row in (route, course)])
     async with TourApiHubClient("KEY", session=session) as hub:
         view = hub.durunubi.typed
         parent = (await view.route_list()).items[0]
         child = (await view.course_list()).items[0]
-    assert parent.route_idx is child.route_idx is None
+    assert parent.route_idx is child.route_idx is child.course_idx is None
+    assert child.raw["crsIdx"] == bad
     assert parent.raw["routeIdx"] == child.raw["routeIdx"] == bad
 
 

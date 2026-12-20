@@ -174,8 +174,8 @@ def _gocamping_item(row: Mapping[str, Any]) -> GoCampingItem:
     )
 
 
-def _route_idx(schema: RowSchema, row: Mapping[str, Any]) -> str | None:
-    value = schema.first(row, "route_idx")
+def _join_id(schema: RowSchema, row: Mapping[str, Any], field: str) -> str | None:
+    value = schema.first(row, field)
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return None
     return strip_or_none(value)
@@ -184,7 +184,7 @@ def _route_idx(schema: RowSchema, row: Mapping[str, Any]) -> str | None:
 def _durunubi_route_item(row: Mapping[str, Any]) -> DurunubiRouteItem:
     s = _DURUNUBI_ROUTE
     return DurunubiRouteItem(
-        route_idx=_route_idx(s, row),
+        route_idx=_join_id(s, row, "route_idx"),
         name=_s(s, row, "name"),
         summary=_s(s, row, "summary"),
         description=_s(s, row, "description"),
@@ -198,8 +198,8 @@ def _durunubi_route_item(row: Mapping[str, Any]) -> DurunubiRouteItem:
 def _durunubi_course_item(row: Mapping[str, Any]) -> DurunubiCourseItem:
     s = _DURUNUBI_COURSE
     return DurunubiCourseItem(
-        route_idx=_route_idx(s, row),
-        course_idx=_s(s, row, "course_idx"),
+        route_idx=_join_id(s, row, "route_idx"),
+        course_idx=_join_id(s, row, "course_idx"),
         name=_s(s, row, "name"),
         distance=_s(s, row, "distance"),
         required_time=_s(s, row, "required_time"),

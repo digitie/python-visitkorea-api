@@ -268,6 +268,8 @@ async def test_live_durunubi_route_course_join():
             row async for page in view.iter_pages("courseList", num_of_rows=100)
             for row in page.items
         ]
+        assert children and all(row.course_idx for row in children)
+        assert len({row.course_idx for row in children}) == len(children)
         key = next(row.route_idx for row in children if row.route_idx)
         parents = {}
         async for page in view.iter_pages("routeList", num_of_rows=100):
@@ -280,7 +282,8 @@ async def test_live_durunubi_route_course_join():
             row async for page in view.iter_pages("courseList", route_idx=key, num_of_rows=100)
             for row in page.items
         ]
-        assert filtered and all(row.route_idx == key for row in filtered)
+        assert filtered and all(row.course_idx and row.route_idx == key for row in filtered)
+        assert len({row.course_idx for row in filtered}) == len(filtered)
         assert {row.course_idx for row in filtered} == {
             row.course_idx for row in children if row.route_idx == key
         }
