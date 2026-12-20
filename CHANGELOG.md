@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### 호환 깨짐
+- 두루누비 `typed.route_list()`는 이제 `DurunubiRouteItem`을 반환한다. [길과 코스 연결](docs/map-1691.md)을 참고한다.
 
 - `KrTourApiClient.detail_images()`의 `sub_image_yn` 인자를 **제거**했다 — 넘기면 `TypeError`다. TourAPI 4.0 v2
   `detailImage2`(국문·다국어·무장애·반려동물)와 웰니스 `detailImage`(매뉴얼 v4.1) 모두 `subImageYN`을 받지 않고
