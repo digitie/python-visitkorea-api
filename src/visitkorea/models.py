@@ -5,13 +5,12 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, Generic, TypeAlias, TypeVar
+from typing import Any
 
 from kraddr.base import PlaceCoordinate
 from pydantic import BaseModel, ConfigDict, Field
 
 RawRecord = Mapping[str, Any]
-T = TypeVar("T")
 
 
 class TourApiModel(BaseModel):
@@ -20,7 +19,7 @@ class TourApiModel(BaseModel):
     model_config = ConfigDict(frozen=True)
 
 
-Wgs84Coordinate: TypeAlias = PlaceCoordinate
+Wgs84Coordinate = PlaceCoordinate
 
 
 class TourApiCallContext(TourApiModel):
@@ -32,7 +31,7 @@ class TourApiCallContext(TourApiModel):
     collected_at: datetime | None = None
 
 
-class Page(TourApiModel, Generic[T]):
+class Page[T](TourApiModel):
     """A paginated TourAPI response."""
 
     items: tuple[T, ...]

@@ -3,14 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
-from typing import Any, TypeVar
+from typing import Any
 
 from .exceptions import TourApiParseError
 from .models import Page
-
-T = TypeVar("T")
-
-
 
 
 def _page_signature(raw: Mapping[str, Any]) -> dict[str, Any]:
@@ -29,7 +25,7 @@ def _page_signature(raw: Mapping[str, Any]) -> dict[str, Any]:
     return copied
 
 
-async def iter_paginated_pages(
+async def iter_paginated_pages[T](
     fetch_page: Callable[[int, int], Awaitable[Page[T]]],
     *,
     page_no: int = 1,
