@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import fields, is_dataclass, replace
 from enum import Enum
-from typing import TYPE_CHECKING, Any, TypeVar, cast
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote, quote_plus, unquote
 
 from pydantic import BaseModel
@@ -14,8 +14,6 @@ from ._auth import normalize_service_key
 
 if TYPE_CHECKING:
     from .debug import DebugRun
-
-T = TypeVar("T")
 
 
 def credential_values(
@@ -79,6 +77,6 @@ def redact_debug(run: DebugRun, *secrets: str) -> DebugRun:
     return cast("DebugRun", redact_secret(run, *secrets))
 
 
-def redact_result(value: T, *secrets: str) -> T:
+def redact_result[T](value: T, *secrets: str) -> T:
     """숫자·시간 파싱을 마친 공개 결과에서 인증값을 제거한다."""
     return cast("T", redact_secret(value, *secrets))

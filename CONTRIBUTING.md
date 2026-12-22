@@ -22,7 +22,7 @@ python -m pytest
 
 ## Style
 
-- Python 3.11+
+- Python 3.12+
 - Typed public surface
 - 반환 model은 frozen Pydantic model 사용
 - Provider-specific raw field는 `raw`에 보존

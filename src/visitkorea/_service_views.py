@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
-from typing import TYPE_CHECKING, Any, TypeVar, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from ._convert import strip_or_none, to_float_or_none
 from ._drift import RowSchema, check_schema_drift
@@ -26,7 +26,6 @@ if TYPE_CHECKING:
     from .hub import TourApiServiceClient
 
 ItemParser = Callable[[Mapping[str, Any]], TourApiModel]
-_T = TypeVar("_T", bound=TourApiModel)
 
 
 # --- 원천 키 표 -------------------------------------------------------------------
@@ -386,13 +385,13 @@ def require_item_parser(service_key: str) -> ItemParser:
     return parser
 
 
-def _parse_rows(
+def _parse_rows[T: TourApiModel](
     rows: Iterable[Mapping[str, Any]],
-    parser: Callable[[Mapping[str, Any]], _T],
+    parser: Callable[[Mapping[str, Any]], T],
     *,
     endpoint: str | None,
     service_name: str | None,
-) -> tuple[_T, ...]:
+) -> tuple[T, ...]:
     try:
         return tuple(parser(row) for row in rows)
     except (TypeError, ValueError) as exc:
